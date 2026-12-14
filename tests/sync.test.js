@@ -106,7 +106,7 @@ test("la demo y la sesión en curso no salen del móvil", () => {
   delete inProgress.isDemo;
   state.training.sessions.push(inProgress);
   const pending = pendingChanges(state, loadMarks(memoryStorage(), "u1"));
-  assert.deepEqual(pending, { exercises: [], routines: [], sessions: [] });
+  assert.deepEqual(pending, { exercises: [], routines: [], sessions: [], deletedRoutines: [] });
 });
 
 test("un móvil nuevo recupera exactamente el historial de la cuenta", async () => {
@@ -228,4 +228,36 @@ test("si la cuenta se borra, el móvil se vacía entero (menos la API de pruebas
   // Sin conexión no se sabe, y entonces no se borra nada.
   const offline = async () => { throw new TypeError("offline"); };
   assert.equal(await sync.accountDeleted("http://api", "u1", { fetchImpl: offline }), null);
+});
+
+test("una rutina eliminada se borra del servidor, también si se eliminó sin conexión", async () => {
+  const state = createEmptyState({ now: "2026-12-01T10:00:00.000Z" });
+  const routine = { id: "routine-1", name: "Pierna", status: "active", days: [],
+    createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-01T10:00:00.000Z" };
+  state.training.routines.push(routine);
+  const marks = { sessions: {}, routines: { "routine-1": routine.updatedAt }, exercises: {}, rejected: {} };
+
+  // Eliminada en el móvil (quizá sin conexión): queda pendiente de borrar.
+  state.training.routines = [];
+  assert.deepEqual(pendingChanges(state, marks).deletedRoutines, ["routine-1"]);
+  assert.equal(countPending(state, marks), 1);
+
+  // Si el servidor aún la devuelve, no se resucita en el móvil.
+  mergeRemote(state, { routines: [routine], sessions: [], exercises: [] }, marks);
+  assert.equal(state.training.routines.length, 0);
+
+  // Al sincronizar se manda el borrado y deja de estar pendiente.
+  const calls = [];
+  const storage = new Map();
+  const fakeStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
+  saveMarks(fakeStorage, "u1", marks);
+  const fetchImpl = async (url, options) => {
+    calls.push(`${options.method} ${new URL(url).pathname}`);
+    if (options.method === "DELETE") return { status: 204 };
+    return { status: 200, json: async () => ({ routines: [], sessions: [], exercises: [] }) };
+  };
+  await syncOnce({ base: "http://api", account: { userId: "u1", token: "t" }, storage: fakeStorage,
+    getState: () => state, applyRemote: (fn) => fn(state), fetchImpl });
+  assert.ok(calls.includes("DELETE /api/routines/routine-1"));
+  assert.equal(countPending(state, loadMarks(fakeStorage, "u1")), 0);
 });

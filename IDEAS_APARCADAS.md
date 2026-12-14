@@ -91,9 +91,11 @@ Decisiones previas:
   datos si un día hay varios procesos.
 - **Descarga completa en cada sincronización.** `GET /api/sync` devuelve todo el
   historial. Con pocos usuarios sobra; añadir "desde fecha" si crece.
-- **Borrar rutinas o ejercicios no se sincroniza.** Una rutina se archiva (eso sí
-  viaja); un borrado real no llega al servidor. Hace falta un registro de
-  borrados si un día se permite borrar.
+- **Borrar una rutina se sincroniza, pero solo desde el móvil que la borra.**
+  Desde el 14/12 "Eliminar" borra de verdad y el borrado llega al servidor
+  (también si se hizo sin conexión). Si alguien usa la misma cuenta en dos
+  móviles, en el otro sigue apareciendo hasta que la borre allí. Retomar con
+  un registro de borrados ("lápidas") si algún usuario usa dos móviles.
 - **Nutrición, diario y perfil no se sincronizan.** Solo entrenamiento (sesiones,
   rutinas y ejercicios), que es lo que tiene tablas. Lo demás sigue solo en el
   móvil y en la copia exportable.

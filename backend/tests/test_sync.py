@@ -109,3 +109,29 @@ def test_demasiados_fallos_bloquean_el_login(make_account):
     assert client.post("/api/auth/login", json=good).status_code == 429
     security.clear_failures(email)
     assert client.post("/api/auth/login", json=good).status_code == 200
+
+
+def test_borrar_una_rutina_la_quita_del_todo_y_solo_la_propia(make_account):
+    mine, other = make_account(), make_account()
+    body = {"id": f"routine-{uuid.uuid4()}", "name": "Pierna", "days": [],
+            "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"}
+    assert client.put(f"/api/routines/{body['id']}", json=body, headers=mine).status_code == 201
+
+    # Otra cuenta no puede borrarla (204 igual, pero no pasa nada).
+    assert client.delete(f"/api/routines/{body['id']}", headers=other).status_code == 204
+    assert [r["id"] for r in client.get("/api/sync", headers=mine).json()["routines"]] == [body["id"]]
+
+    assert client.delete(f"/api/routines/{body['id']}", headers=mine).status_code == 204
+    assert client.get("/api/sync", headers=mine).json()["routines"] == []
+    assert client.delete(f"/api/routines/{body['id']}", headers=mine).status_code == 204  # dos veces, sin error
+    assert client.delete(f"/api/routines/{body['id']}").status_code == 401
+
+
+def test_una_app_vieja_que_archiva_en_realidad_borra(make_account):
+    mine = make_account()
+    body = {"id": f"routine-{uuid.uuid4()}", "name": "Pierna", "days": [],
+            "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"}
+    client.put(f"/api/routines/{body['id']}", json=body, headers=mine)
+    archived = {**body, "status": "archived", "updatedAt": "2026-12-02T10:00:00.000Z"}
+    assert client.put(f"/api/routines/{body['id']}", json=archived, headers=mine).json() == {"status": "deleted"}
+    assert client.get("/api/sync", headers=mine).json()["routines"] == []

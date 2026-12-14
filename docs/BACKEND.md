@@ -108,7 +108,7 @@ Algunas decisiones que vale la pena explicar:
   (`session-<uuid>`) aunque no haya conexión. Al subirla se usa ese mismo ID, y
   eso es lo que permite que subirla dos veces no la duplique.
 - **La sesión no depende de la rutina.** Una sesión guarda una copia de cómo era
-  la rutina ese día. Si después se cambia o se archiva la rutina, el historial no
+  la rutina ese día. Si después se cambia o se borra la rutina, el historial no
   se toca: lo que pasó, pasó.
 - **Los ejercicios tienen clave doble (cuenta + ID).** Los ejercicios del
   catálogo tienen un ID fijo, igual para todo el mundo (`dataset-0001` es el
@@ -138,6 +138,9 @@ no tienen lo mismo. Estas son las reglas:
   servidor no la acepta y le devuelve la buena.
 - **De un ejercicio gana el móvil.** Es un dato pequeño y personal, así que lo
   último que manda el móvil sustituye a lo guardado.
+- **Eliminar una rutina la borra del todo.** En el móvil y en el servidor. Si
+  se borra sin conexión, el borrado se manda cuando vuelve. Las sesiones hechas
+  con ella no se tocan, porque guardan su propia copia.
 - **Todo o nada.** Una sesión se guarda en una transacción: o entra entera
   (sesión, ejercicios, series y cardio) o no entra nada. Nunca queda una sesión a
   medias en el servidor.
@@ -205,6 +208,7 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
 | `PUT /api/sessions/{id}` | Sube una sesión terminada | Sí |
 | `GET /api/sessions` | Lista tus sesiones | Sí |
 | `PUT /api/routines/{id}` | Sube una rutina | Sí |
+| `DELETE /api/routines/{id}` | Borra una rutina tuya | Sí |
 | `PUT /api/exercises/{id}` | Sube un ejercicio | Sí |
 | `GET /api/sync` | Descarga todo lo tuyo para restaurar un móvil | Sí |
 | `POST /api/feedback` | Envía una sugerencia | No (si hay login, queda el autor) |
@@ -242,12 +246,12 @@ sesiones y las 689 series de la prueba.
 
 ## Cómo se ha probado
 
-- **36 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
+- **39 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
   real en Docker, no contra una simulación. Cubren el registro y el login, la
   subida sin duplicados, los conflictos, la validación de datos, que una sesión
   rota no deje nada a medias, la restauración exacta, el buzón, la cuenta maestra y,
   en todas las rutas, que una cuenta no vea ni pise los datos de otra.
-- **10 pruebas de la sincronización y la cuenta en la app** (`tests/sync.test.js`) con un
+- **12 pruebas de la sincronización y la cuenta en la app** (`tests/sync.test.js`) con un
   servidor simulado que sigue las mismas reglas: primera subida, restaurar en un
   móvil vacío, que gane la rutina más reciente, que nunca se pise una sesión del
   móvil y que un token caducado pida volver a entrar.

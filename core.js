@@ -520,7 +520,10 @@ export function loadAppState(storage, now = new Date().toISOString()) {
     try {
       const current = JSON.parse(currentRaw);
       const problem = validateState(current);
-      if (!problem) return { state: current, notices, persistenceAvailable: true };
+      if (!problem) {
+        if (purgeArchivedRoutines(current)) trySetItem(storage, STORE_KEY, JSON.stringify(current));
+        return { state: current, notices, persistenceAvailable: true };
+      }
       problemNotice = `Los datos v2 no eran válidos (${problem})`;
     } catch {
       problemNotice = "Los datos v2 estaban dañados";
@@ -785,15 +788,25 @@ export function setRoutineAccentColor(
   return routine;
 }
 
-export function archiveRoutine(
-  state,
-  routineId,
-  now = new Date().toISOString(),
-) {
+// Eliminar borra de verdad. Las sesiones hechas con la rutina no dependen de
+// ella: guardan su propia copia del nombre, el color y los ejercicios.
+export function deleteRoutine(state, routineId) {
   const routine = findRoutine(state, routineId);
-  routine.status = "archived";
-  routine.updatedAt = now;
+  state.training.routines = state.training.routines.filter((item) => item.id !== routine.id);
+  if (state.training.undo?.routineId === routine.id) state.training.undo = null;
   return routine;
+}
+
+// Antes "Eliminar" solo archivaba. Esas rutinas no las veía nadie y se
+// quitan al abrir la app (y, con cuenta, también del servidor al sincronizar).
+export function purgeArchivedRoutines(state) {
+  const archived = new Set(
+    state.training.routines.filter((item) => item.status === "archived").map((item) => item.id),
+  );
+  if (!archived.size) return 0;
+  state.training.routines = state.training.routines.filter((item) => !archived.has(item.id));
+  if (archived.has(state.training.undo?.routineId)) state.training.undo = null;
+  return archived.size;
 }
 
 export function addRoutineDay(

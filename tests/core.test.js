@@ -12,7 +12,8 @@ import {
   addExerciseToSession,
   addRoutineDay,
   addCardioToSession,
-  archiveRoutine,
+  deleteRoutine,
+  purgeArchivedRoutines,
   addSetToExercise,
   cardioPaceSecondsPerKm,
   cardioDerivedMetrics,
@@ -871,7 +872,7 @@ test("crea una rutina de correr y calcula ritmo desde distancia y tiempo", () =>
   assert.equal(state.legacy.days["2026-09-02"].workouts[0].type, "cardio");
 });
 
-test("archiva una rutina sin borrar su historial de sesiones", () => {
+test("eliminar una rutina la borra del todo sin tocar su historial", () => {
   const state = createEmptyState({ now: "2026-09-02T08:00:00.000Z" });
   const routine = createRoutineWithWeekdays(state, "Correr", [2], { id: "routine-run" });
   const day = routine.days[0];
@@ -883,12 +884,24 @@ test("archiva una rutina sin borrar su historial de sesiones", () => {
   addSetToExercise(state, session.id, session.exercises[0].id, { reps: 8, loadKg: 80 });
   completeSession(state, session.id, "2026-09-02T09:00:00.000Z");
 
-  archiveRoutine(state, routine.id, "2026-09-02T10:00:00.000Z");
+  deleteRoutine(state, routine.id);
 
-  assert.equal(routine.status, "archived");
+  assert.equal(state.training.routines.length, 0);
   assert.equal(state.training.sessions.length, 1);
-  assert.throws(() => archiveRoutine(state, routine.id), /activa/i);
+  // La sesión conserva su copia: nombre de la rutina y ejercicios.
+  assert.equal(state.training.sessions[0].source.snapshot.routineName, "Correr");
+  assert.equal(state.training.sessions[0].exercises.length, 1);
+  assert.throws(() => deleteRoutine(state, routine.id), /rutina/i);
   assert.equal(validateState(state), null);
+});
+
+test("las rutinas archivadas de antes se quitan al abrir la app", () => {
+  const state = createEmptyState({ now: "2026-09-02T08:00:00.000Z" });
+  createRoutineWithWeekdays(state, "Pierna", [1], { id: "routine-keep" });
+  createRoutineWithWeekdays(state, "Piscina", [2], { id: "routine-old" });
+  state.training.routines[1].status = "archived";
+  assert.equal(purgeArchivedRoutines(state), 1);
+  assert.deepEqual(state.training.routines.map((item) => item.id), ["routine-keep"]);
 });
 
 test("valida cardio con distancia y tiempo obligatorios", () => {

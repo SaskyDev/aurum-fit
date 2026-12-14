@@ -104,11 +104,11 @@ def test_la_maestra_borra_una_cuenta_y_todo_lo_suyo(make_account, monkeypatch):
     assert client.get(f"/api/accounts/{me(other)['id']}/deleted").json() == {"deleted": False}
 
 
-def test_cuentas_solo_cuenta_las_rutinas_activas(make_account, monkeypatch):
+def test_cuentas_cuenta_las_rutinas(make_account, monkeypatch):
     admin, user = make_account(), make_account()
     monkeypatch.setenv("ADMIN_EMAILS", me(admin)["email"])
-    for i, status_ in enumerate(["active", "active", "archived"]):
-        body = {"id": f"routine-{uuid4()}", "name": f"Rutina {i}", "status": status_, "days": [],
+    for i in range(2):
+        body = {"id": f"routine-{uuid4()}", "name": f"Rutina {i}", "days": [],
                 "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"}
         assert client.put(f"/api/routines/{body['id']}", json=body, headers=user).status_code < 300
     rows = {r["email"]: r for r in client.get("/api/admin/users", headers=admin).json()}

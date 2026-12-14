@@ -76,6 +76,12 @@ export function pendingChanges(state, marks) {
     routines: training.routines.filter(
       (item) => isReal(item) && marks.routines[item.id] !== item.updatedAt,
     ),
+    // Rutinas que estaban en el servidor y ya no están en el móvil: se han
+    // eliminado aquí y hay que borrarlas allí. Sin cola aparte: lo dicen las
+    // marcas, así que un borrado sin conexión se manda al volver.
+    deletedRoutines: Object.keys(marks.routines).filter(
+      (id) => !training.routines.some((item) => item.id === id),
+    ),
     // Solo las terminadas: una sesión en curso aún cambia. Las rechazadas por
     // el servidor no se reintentan en bucle (se avisa en Ajustes).
     sessions: training.sessions.filter(
@@ -87,7 +93,8 @@ export function pendingChanges(state, marks) {
 
 export function countPending(state, marks) {
   const pending = pendingChanges(state, marks);
-  return pending.exercises.length + pending.routines.length + pending.sessions.length;
+  return pending.exercises.length + pending.routines.length + pending.sessions.length
+    + pending.deletedRoutines.length;
 }
 
 const newer = (a, b) => new Date(a).getTime() > new Date(b).getTime();
@@ -110,6 +117,9 @@ export function mergeRemote(state, remote, marks) {
 
   for (const routine of remote.routines ?? []) {
     const index = training.routines.findIndex((item) => item.id === routine.id);
+    // Marcada y ya no está aquí: se eliminó en este móvil y el borrado aún no
+    // ha llegado al servidor. No se resucita.
+    if (index === -1 && marks.routines[routine.id] !== undefined) continue;
     if (index === -1) {
       training.routines.push(routine);
       added.routines += 1;
@@ -226,6 +236,13 @@ export async function syncOnce({ base, account, storage, getState, applyRemote, 
     if (result.data?.status === "stale") continue;
     marks.routines[routine.id] = routine.updatedAt;
     report[result.status < 300 ? "uploaded" : "rejected"] += 1;
+  }
+  for (const id of pending.deletedRoutines) {
+    const result = await call(`/api/routines/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (result.status === 401) throw new AuthError("La sesión ha caducado. Vuelve a entrar.");
+    if (result.status >= 500) throw new Error("El servidor ha fallado. Se reintentará.");
+    delete marks.routines[id];
+    report.uploaded += 1;
   }
   for (const session of pending.sessions) {
     const result = await upload("sessions", session);

@@ -98,6 +98,11 @@ def put_routine(
     existing = _routine(db, routine_id)
     if existing and existing["user_id"] != user_id:
         raise HTTPException(status.HTTP_409_CONFLICT, CONFLICT)
+    if routine.status == "archived":
+        # Una versión vieja de la app aún archiva al eliminar: se trata como
+        # lo que es, un borrado.
+        _delete_routine(db, routine_id, user_id)
+        return {"status": "deleted"}
     incoming = to_utc(routine.updated_at)
     if existing and incoming <= existing["updated_at"]:
         # Llega una versión igual o más vieja que la guardada (otro móvil la
@@ -130,6 +135,24 @@ def put_routine(
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, CONFLICT)
     return {"status": "stored"}
+
+
+def _delete_routine(db: DB, routine_id: str, user_id: str) -> None:
+    with db.cursor() as cursor:
+        cursor.execute("DELETE FROM routines WHERE id = %s AND user_id = %s", (routine_id, user_id))
+    db.commit()
+
+
+@router.delete("/routines/{routine_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_routine(
+    routine_id: str,
+    user_id: Annotated[str, Depends(current_user_id)],
+    db: Annotated[DB, Depends(get_db)],
+) -> None:
+    """Borra una rutina de verdad. Solo la propia (el WHERE lleva user_id).
+    204 aunque no exista: borrar dos veces no es un error, y así tampoco se
+    puede usar para averiguar IDs de otras cuentas."""
+    _delete_routine(db, routine_id, user_id)
 
 
 @router.get("/sync")

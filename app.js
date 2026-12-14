@@ -6,7 +6,7 @@ import {
   addExerciseToSession,
   addCardioToSession,
   addRoutineDay,
-  archiveRoutine,
+  deleteRoutine,
   addSetToExercise,
   cardioDerivedMetrics,
   completeSession,
@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=108";
-import { BODY_FIGURES } from "./body-paths.js?v=108";
-import * as sync from "./sync.js?v=108";
+} from "./core.js?v=109";
+import { BODY_FIGURES } from "./body-paths.js?v=109";
+import * as sync from "./sync.js?v=109";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -2786,12 +2786,12 @@ function renderRoutineManager() {
     remove.setAttribute("aria-label", `Eliminar rutina ${routine.name}`);
     remove.addEventListener("click", async () => {
       if (!(await confirmDialog(
-        `¿Eliminar “${routine.name}” del plan? La rutina dejará de aparecer en el plan, pero tu historial y diario se conservarán.`,
+        `¿Eliminar “${routine.name}”? Se borrará la rutina. Los entrenamientos que ya hiciste con ella se conservan en tu historial y diario.`,
         { title: "Eliminar rutina", confirmLabel: "Eliminar", danger: true },
       ))) return;
       commit(
-        (next) => archiveRoutine(next, routine.id),
-        `Rutina ${routine.name} eliminada del plan. Tu historial se conserva.`,
+        (next) => deleteRoutine(next, routine.id),
+        `Rutina ${routine.name} eliminada. Tu historial se conserva.`,
       );
     });
     const card = createElement("button", `routine-overview-card surface ${routineVisualClasses(routine)}`);
@@ -4388,7 +4388,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=108", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=109", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");

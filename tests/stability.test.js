@@ -713,7 +713,7 @@ test("cardio se integra en rutinas, sesión activa y diario sin usar series", ()
   assert.match(html, /id="cardioResistanceLevel"/);
   assert.match(html, /id="cardioAverageHeartRateBpm"/);
   assert.match(app, /addCardioToSession/);
-  assert.match(app, /archiveRoutine/);
+  assert.match(app, /deleteRoutine/);
   assert.match(app, /function parseDurationInput/);
   assert.match(app, /function formatPace/);
   assert.match(app, /const cardioActivityCatalog/);
@@ -733,13 +733,13 @@ test("cardio se integra en rutinas, sesión activa y diario sin usar series", ()
   assert.match(css, /\.routine-theme-cardio/);
 });
 
-test("Biblioteca permite archivar una rutina con gesto hacia la izquierda", () => {
+test("Biblioteca permite eliminar una rutina con gesto hacia la izquierda", () => {
   const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
   assert.match(app, /function attachRoutineSwipe/);
-  assert.match(app, /archiveRoutine\(next, routine\.id\)/);
-  assert.match(app, /La rutina dejará de aparecer en el plan/);
+  assert.match(app, /deleteRoutine\(next, routine\.id\)/);
+  assert.match(app, /Se borrará la rutina/);
   assert.match(css, /\.routine-swipe-row/);
   assert.match(css, /\.routine-swipe-delete/);
   assert.match(css, /touch-action: pan-y/);
