@@ -5394,3 +5394,5 @@ th {
 .feedback-item small { color: var(--ink-soft); }
 .feedback-item .button { justify-self: start; }
 .feedback-item.is-done { opacity: 0.55; }
+.admin-reset-form { display: flex; gap: var(--space-2); }
+.admin-reset-form input { flex: 1; min-width: 0; }

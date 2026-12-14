@@ -154,9 +154,9 @@ function apiMessage(result, fallback) {
   if (typeof detail === "string") return detail;
   // 422 de FastAPI: lista de errores por campo.
   if (Array.isArray(detail) && detail[0]?.msg) {
-    return detail[0].loc?.includes("message")
-      ? "Escribe entre 3 y 1000 caracteres."
-      : "Revisa el email y la contraseña (mínimo 8 caracteres).";
+    if (detail[0].loc?.includes("message")) return "Escribe entre 3 y 1000 caracteres.";
+    if (detail[0].loc?.includes("email")) return "Revisa el email y la contraseña (mínimo 8 caracteres).";
+    return "La contraseña debe tener al menos 8 caracteres.";
   }
   return fallback;
 }
@@ -282,4 +282,22 @@ export async function loadFeedback(base, account, { fetchImpl } = {}) {
 
 export async function toggleFeedbackDone(base, account, id, { fetchImpl } = {}) {
   await request(base, `/api/feedback/${id}/done`, { method: "PUT", token: account.token, fetchImpl });
+}
+
+// --- Cuenta maestra -------------------------------------------------------
+
+export async function loadUsers(base, account, { fetchImpl } = {}) {
+  const result = await request(base, "/api/admin/users", { token: account.token, fetchImpl });
+  if (result.status !== 200) throw new Error(apiMessage(result, "No se pudo cargar la lista de cuentas."));
+  return result.data;
+}
+
+export async function resetPassword(base, account, userId, password, { fetchImpl } = {}) {
+  const result = await request(base, `/api/admin/users/${encodeURIComponent(userId)}/password`, {
+    method: "PUT",
+    token: account.token,
+    body: { password },
+    fetchImpl,
+  });
+  if (result.status >= 300) throw new Error(apiMessage(result, "No se pudo cambiar la contraseña."));
 }

@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=102";
-import { BODY_FIGURES } from "./body-paths.js?v=102";
-import * as sync from "./sync.js?v=102";
+} from "./core.js?v=103";
+import { BODY_FIGURES } from "./body-paths.js?v=103";
+import * as sync from "./sync.js?v=103";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -266,7 +266,7 @@ darkModeMedia.addEventListener?.("change", () => {
 });
 
 function setSettingsView(view = "menu") {
-  settingsView = ["menu", "profile", "goals", "appearance", "workout", "data", "sync", "feedback"].includes(view)
+  settingsView = ["menu", "profile", "goals", "appearance", "workout", "data", "sync", "feedback", "users"].includes(view)
     ? view
     : "menu";
   document.querySelectorAll("[data-settings-view]").forEach((element) => {
@@ -283,6 +283,7 @@ function setSettingsView(view = "menu") {
     data: "Datos y copias",
     sync: "Cuenta y copia",
     feedback: "Sugerencias",
+    users: "Cuentas",
   };
   $("settingsPageTitle").textContent = titles[settingsView] ?? "Ajustes";
   $("settingsSaveBtn").hidden = !["profile", "goals", "appearance", "workout"].includes(settingsView);
@@ -1873,6 +1874,8 @@ function renderSettings() {
   const demoActive = Boolean(demoSessions || demoDays);
   $("demoDataCard").hidden = !account?.isAdmin && !demoActive;
   $("loadDemoDataBtn").hidden = !account?.isAdmin;
+  $("adminUsersRow").hidden = !account?.isAdmin;
+  if (settingsView === "users" && !account?.isAdmin) settingsView = "menu";
   $("demoDataSummary").textContent = demoSessions || demoDays
     ? `Demo activa: ${demoDays.toLocaleString("es-ES")} días y ${demoSessions.toLocaleString("es-ES")} entrenamientos ficticios.`
     : "Carga una historia ficticia para revisar Diario, progreso, rutinas y nutrición sin esperar semanas.";
@@ -4371,7 +4374,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=102", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=103", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5707,6 +5710,75 @@ $("feedbackForm").addEventListener("submit", async (event) => {
 });
 
 document.querySelector('[data-open-settings="feedback"]').addEventListener("click", renderFeedbackInbox);
+
+// --- Cuentas (solo cuenta maestra) ---------------------------------------------
+const shortDate = (iso) => (iso
+  ? new Date(`${iso}Z`).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })
+  : "nunca");
+
+async function renderAdminUsers() {
+  const list = $("adminUsersList");
+  list.replaceChildren();
+  let users;
+  try {
+    users = await sync.loadUsers(API_BASE, account);
+  } catch (error) {
+    showNotice(error.message, { error: true, area: "appNotice" });
+    return;
+  }
+  $("adminUsersCount").textContent = `${users.length} ${users.length === 1 ? "cuenta" : "cuentas"}`;
+  for (const user of users) {
+    const row = document.createElement("li");
+    row.className = "feedback-item";
+    const email = document.createElement("strong");
+    email.textContent = user.email;
+    const meta = document.createElement("small");
+    meta.textContent = `Alta ${shortDate(user.created_at)} · ${user.sessions} sesiones · `
+      + `${user.routines} rutinas · última subida ${shortDate(user.last_upload)}`;
+    const form = document.createElement("form");
+    form.className = "admin-reset-form";
+    const input = document.createElement("input");
+    input.type = "text"; // se ve a propósito: hay que pasársela a la persona
+    input.minLength = 8;
+    input.maxLength = 128;
+    input.autocomplete = "off";
+    input.placeholder = "Contraseña nueva (mín. 8)";
+    input.setAttribute("aria-label", `Contraseña nueva para ${user.email}`);
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.className = "button button-quiet";
+    button.textContent = "Resetear";
+    form.append(input, button);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = input.value;
+      if (password.length < 8) {
+        showNotice("La contraseña nueva necesita al menos 8 caracteres.", { error: true, area: "appNotice" });
+        return;
+      }
+      const confirmed = await confirmDialog(
+        `Se cambiará la contraseña de ${user.email} y se cerrará su sesión en todos sus móviles. `
+          + "Sus datos no se tocan. ¿Cambiarla?",
+        { title: "Resetear contraseña", confirmLabel: "Cambiar" },
+      );
+      if (!confirmed) return;
+      button.disabled = true;
+      try {
+        await sync.resetPassword(API_BASE, account, user.id, password);
+        input.value = "";
+        showNotice(`Contraseña de ${user.email} cambiada. Pásasela por privado.`, { area: "appNotice" });
+      } catch (error) {
+        showNotice(error.message, { error: true, area: "appNotice" });
+      } finally {
+        button.disabled = false;
+      }
+    });
+    row.append(email, meta, form);
+    list.append(row);
+  }
+}
+
+$("adminUsersRow").addEventListener("click", renderAdminUsers);
 
 render();
 loadCatalog();

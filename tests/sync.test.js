@@ -197,3 +197,13 @@ test("cargar la demo es solo de la cuenta maestra", async () => {
   assert.match(app, /\$\("loadDemoDataBtn"\)\.hidden = !account\?\.isAdmin;/);
   assert.match(app, /addEventListener\("click", async \(\) => \{\n  if \(!account\?\.isAdmin\) return;/);
 });
+
+test("la pantalla de cuentas es solo de la cuenta maestra y pinta como texto", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(html, /id="adminUsersRow"[^>]*hidden/);
+  assert.match(app, /\$\("adminUsersRow"\)\.hidden = !account\?\.isAdmin;/);
+  const view = app.slice(app.indexOf("async function renderAdminUsers"), app.indexOf('$("adminUsersRow").addEventListener'));
+  assert.doesNotMatch(view, /innerHTML|insertAdjacentHTML/);
+});

@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.db import DB, get_db, utcnow
-from app.security import current_user_id, is_admin
+from app.admin import require_admin
+from app.security import current_user_id
 
 router = APIRouter(prefix="/api/feedback", tags=["sugerencias"])
 
@@ -48,15 +49,6 @@ def _optional_user(
         return None
 
 
-def _require_admin(
-    user_id: Annotated[str, Depends(current_user_id)],
-    db: Annotated[DB, Depends(get_db)],
-) -> str:
-    if not is_admin(db, user_id):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo el administrador puede ver las sugerencias.")
-    return user_id
-
-
 @router.post("", status_code=status.HTTP_201_CREATED)
 def send_feedback(
     data: FeedbackIn,
@@ -83,7 +75,7 @@ def send_feedback(
 
 @router.get("")
 def list_feedback(
-    _: Annotated[str, Depends(_require_admin)],
+    _: Annotated[str, Depends(require_admin)],
     db: Annotated[DB, Depends(get_db)],
 ) -> list[FeedbackOut]:
     with db.cursor() as cursor:
@@ -97,7 +89,7 @@ def list_feedback(
 @router.put("/{feedback_id}/done")
 def mark_done(
     feedback_id: int,
-    _: Annotated[str, Depends(_require_admin)],
+    _: Annotated[str, Depends(require_admin)],
     db: Annotated[DB, Depends(get_db)],
 ) -> dict[str, str]:
     with db.cursor() as cursor:

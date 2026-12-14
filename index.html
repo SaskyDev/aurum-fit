@@ -21,10 +21,10 @@
         } catch {}
       })();
     </script>
-    <link rel="manifest" href="manifest.json?v=102" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=102" />
-    <link rel="apple-touch-icon" href="icon.svg?v=102" />
-    <link rel="stylesheet" href="styles.css?v=102" />
+    <link rel="manifest" href="manifest.json?v=103" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=103" />
+    <link rel="apple-touch-icon" href="icon.svg?v=103" />
+    <link rel="stylesheet" href="styles.css?v=103" />
   </head>
   <body>
     <main>
@@ -594,6 +594,11 @@
               <span><strong>Entrenamiento</strong><small id="settingsWorkoutSummary">RIR · 60 s</small></span>
               <span class="settings-row-chevron" aria-hidden="true">›</span>
             </button>
+            <button id="adminUsersRow" class="settings-row" type="button" data-open-settings="users" hidden>
+              <span class="settings-row-icon settings-icon-profile"><svg class="ui-icon" aria-hidden="true"><use href="assets/icons.svg#diary"></use></svg></span>
+              <span><strong>Cuentas</strong><small>Solo cuenta maestra</small></span>
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </button>
             <button class="settings-row" type="button" data-open-settings="feedback">
               <span class="settings-row-icon settings-icon-goals"><svg class="ui-icon" aria-hidden="true"><use href="assets/icons.svg#chart"></use></svg></span>
               <span><strong>Sugerencias</strong><small id="settingsFeedbackSummary">Qué cambiarías o mejorarías</small></span>
@@ -730,6 +735,14 @@
           </section>
         </section>
 
+        <section id="settingsUsersView" class="settings-view settings-subview" data-settings-view="users" hidden aria-labelledby="settingsUsersTitle">
+          <div class="settings-section surface">
+            <div class="settings-section-heading"><div><p class="eyebrow">Cuenta maestra</p><h3 id="settingsUsersTitle">Cuentas</h3></div><span id="adminUsersCount" class="count-badge"></span></div>
+            <p class="muted">Quién usa la app y cuánto. Lo que entrena cada persona no se ve: es suyo.</p>
+            <ul id="adminUsersList" class="feedback-list"></ul>
+          </div>
+        </section>
+
         <section id="settingsDataView" class="settings-view settings-subview" data-settings-view="data" hidden>
           <div class="settings-data surface">
             <div><p class="eyebrow">Tus datos</p><h3>Copias de seguridad</h3><p class="muted">Exporta o recupera tus datos locales cuando lo necesites.</p></div>
@@ -755,6 +768,6 @@
 
     </main>
 
-    <script type="module" src="app.js?v=102"></script>
+    <script type="module" src="app.js?v=103"></script>
   </body>
 </html>

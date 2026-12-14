@@ -22,9 +22,13 @@ no el sitio donde "vive" el dato.
 
 Además he añadido un buzón de sugerencias en Ajustes: cualquiera puede escribir
 lo que cambiaría o lo que falla, y solo el administrador puede leer la lista.
-La cuenta del administrador es la cuenta maestra: además de leer el buzón, es
-la única que puede cargar los datos de demostración, que sirven para revisar la
-app con dos meses de historial ficticio.
+La cuenta del administrador es la cuenta maestra. Puede leer el buzón, cargar
+los datos de demostración (dos meses de historial ficticio para revisar la app),
+ver la lista de cuentas y resetear la contraseña de alguien que la ha olvidado.
+Lo que no puede es ver lo que entrena cada persona: de cada cuenta solo ve el
+email, la fecha de alta, cuántas sesiones y rutinas tiene y cuándo subió algo
+por última vez. Lo hice así a propósito, porque son datos de salud y a los
+usuarios se les ha dicho que nadie más ve sus datos.
 
 ## Cómo está montado
 
@@ -166,6 +170,9 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
   base de datos solo se guarda su hash, así que una copia de la base de datos no
   sirve para entrar. Elegí este sistema en vez de JWT porque un token guardado se
   puede anular al momento al cerrar sesión, y un JWT no.
+- **La cuenta maestra no ve entrenamientos.** Sus rutas solo devuelven recuentos
+  (`COUNT`, `MAX`), nunca el contenido. Al resetear una contraseña se cierran
+  todas las sesiones abiertas de esa cuenta.
 - **CORS con lista cerrada.** El navegador solo deja que la app hable con la API
   desde la dirección publicada de la app. Una web cualquiera no puede usar la API
   desde el navegador de un usuario.
@@ -196,6 +203,8 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
 | `POST /api/feedback` | Envía una sugerencia | No (si hay login, queda el autor) |
 | `GET /api/feedback` | Lista las sugerencias | Solo el administrador |
 | `PUT /api/feedback/{id}/done` | Marca una sugerencia como hecha | Solo el administrador |
+| `GET /api/admin/users` | Lista de cuentas con recuentos, sin entrenamientos | Solo el administrador |
+| `PUT /api/admin/users/{id}/password` | Resetea la contraseña y cierra sus sesiones | Solo el administrador |
 
 Con la API en marcha, la documentación interactiva está en `/docs`.
 
@@ -224,12 +233,12 @@ sesiones y las 689 series de la prueba.
 
 ## Cómo se ha probado
 
-- **29 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
+- **34 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
   real en Docker, no contra una simulación. Cubren el registro y el login, la
   subida sin duplicados, los conflictos, la validación de datos, que una sesión
-  rota no deje nada a medias, la restauración exacta, el buzón y, en todas las
-  rutas, que una cuenta no vea ni pise los datos de otra.
-- **8 pruebas de la sincronización en la app** (`tests/sync.test.js`) con un
+  rota no deje nada a medias, la restauración exacta, el buzón, la cuenta maestra y,
+  en todas las rutas, que una cuenta no vea ni pise los datos de otra.
+- **10 pruebas de la sincronización y la cuenta en la app** (`tests/sync.test.js`) con un
   servidor simulado que sigue las mismas reglas: primera subida, restaurar en un
   móvil vacío, que gane la rutina más reciente, que nunca se pise una sesión del
   móvil y que un token caducado pida volver a entrar.
@@ -250,7 +259,7 @@ Lo he dejado preparado para crecer, pero estas mejoras se harán cuando hagan
 falta (están en `IDEAS_APARCADAS.md` con la condición para retomarlas):
 
 - Sincronizar también nutrición, diario y perfil.
-- Recuperar la contraseña por email.
+- Recuperar la contraseña por email (mientras, la cuenta maestra la resetea).
 - Descargar solo lo nuevo desde la última sincronización, en vez del historial
   entero, si el número de usuarios crece.
 - Una segunda copia de seguridad en otro disco o en otra máquina.
