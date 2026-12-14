@@ -97,3 +97,6 @@ def test_la_maestra_borra_una_cuenta_y_todo_lo_suyo(make_account, monkeypatch):
     # Las sesiones de las demás cuentas siguen ahí.
     assert len(client.get("/api/sessions", headers=other).json()) == 1
     assert client.delete(f"/api/admin/users/{info['id']}", headers=admin).status_code == 404
+    # Su app puede saber que la cuenta se borró (y vaciar el móvil); otra no.
+    assert client.get(f"/api/accounts/{info['id']}/deleted").json() == {"deleted": True}
+    assert client.get(f"/api/accounts/{me(other)['id']}/deleted").json() == {"deleted": False}

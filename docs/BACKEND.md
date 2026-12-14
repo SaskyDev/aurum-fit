@@ -25,6 +25,8 @@ lo que cambiaría o lo que falla, y solo el administrador puede leer la lista.
 La cuenta del administrador es la cuenta maestra. Puede leer el buzón, cargar
 los datos de demostración (dos meses de historial ficticio para revisar la app),
 ver la lista de cuentas, borrar una cuenta si hay algún problema con esa persona
+(se borra del servidor y, la próxima vez que esa persona abra la app con
+internet, también de su móvil)
 y resetear la contraseña de alguien que la ha olvidado:
 el servidor genera una provisional, se la paso y la persona la cambia al entrar.
 Lo que no puede es ver lo que entrena cada persona: de cada cuenta solo ve el
@@ -88,6 +90,8 @@ El esquema completo, con el porqué de cada columna comentado, está en
   series.
 - **`session_cardio`**: los datos de una sesión de cardio.
 - **`feedback`**: las sugerencias del buzón.
+- **`deleted_accounts`**: solo el ID de las cuentas borradas, para que su app
+  sepa que tiene que vaciar el móvil.
 
 Algunas decisiones que vale la pena explicar:
 
@@ -209,6 +213,7 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
 | `GET /api/admin/users` | Lista de cuentas con recuentos (la maestra, marcada y primera), sin entrenamientos | Solo el administrador |
 | `PUT /api/admin/users/{id}/password` | Genera una contraseña provisional y cierra sus sesiones | Solo el administrador |
 | `DELETE /api/admin/users/{id}` | Borra una cuenta y todo lo suyo del servidor (no la maestra) | Solo el administrador |
+| `GET /api/accounts/{id}/deleted` | Dice si esa cuenta fue borrada, para que su app vacíe el móvil | No |
 
 Con la API en marcha, la documentación interactiva está en `/docs`.
 

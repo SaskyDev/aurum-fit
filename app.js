@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=106";
-import { BODY_FIGURES } from "./body-paths.js?v=106";
-import * as sync from "./sync.js?v=106";
+} from "./core.js?v=107";
+import { BODY_FIGURES } from "./body-paths.js?v=107";
+import * as sync from "./sync.js?v=107";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -296,11 +296,25 @@ function setSettingsView(view = "menu") {
 if (state.meta.publicCleanupVersion !== PUBLIC_CLEANUP_VERSION) {
   try {
     const cleaned = structuredClone(state);
+    // Se cuentan los elementos guardados: si bajan, es que se retiró algo.
+    // (cleanupPublishedData también completa campos que falten, así que
+    // comparar el texto daría avisos falsos.)
+    const countItems = (value) => (Array.isArray(value)
+      ? value.length + value.reduce((total, item) => total + countItems(item), 0)
+      : value && typeof value === "object"
+        ? Object.values(value).reduce((total, item) => total + countItems(item), 0)
+        : 0);
+    const before = countItems({ ...state, meta: null });
     cleanupPublishedData(cleaned);
+    const removedSomething = countItems({ ...cleaned, meta: null }) < before;
     state = persistState(localStorage, cleaned);
-    loadResult.notices.push(
-      "Se retiraron los datos de demostración y las rutinas identificadas exactamente como pruebas. Tus registros reales se conservaron.",
-    );
+    // Solo se avisa si de verdad se quitó algo: en una app nueva o recién
+    // vaciada no hay nada que retirar.
+    if (removedSomething) {
+      loadResult.notices.push(
+        "Se retiraron los datos de demostración y las rutinas identificadas exactamente como pruebas. Tus registros reales se conservaron.",
+      );
+    }
   } catch (error) {
     console.warn("No se pudo completar la limpieza segura de datos ficticios.", error);
     loadResult.notices.push(
@@ -4374,7 +4388,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=106", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=107", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5565,6 +5579,14 @@ async function runSync() {
       return report;
     } catch (error) {
       if (error instanceof sync.AuthError) {
+        // Si la cuenta maestra ha borrado esta cuenta, se borra también todo
+        // lo del móvil y la app vuelve a empezar de cero.
+        if (await sync.accountDeleted(API_BASE, account.userId)) {
+          sync.wipeLocalData(localStorage);
+          sessionStorage.setItem(ACCOUNT_DELETED_NOTICE, "1");
+          location.reload();
+          return null;
+        }
         signOutLocally(error.message);
         showNotice(error.message, { error: true, area: "appNotice" });
       } else if (error instanceof TypeError) {
@@ -5655,6 +5677,12 @@ $("logoutBtn").addEventListener("click", async () => {
   await sync.logout(API_BASE, account);
   signOutLocally("");
 });
+
+const ACCOUNT_DELETED_NOTICE = "aurum-fit-account-deleted";
+if (sessionStorage.getItem(ACCOUNT_DELETED_NOTICE)) {
+  sessionStorage.removeItem(ACCOUNT_DELETED_NOTICE);
+  showNotice("Tu cuenta ha sido eliminada y se han borrado sus datos de este móvil.", { error: true, area: "appNotice" });
+}
 
 window.addEventListener("online", runSync);
 
@@ -5846,8 +5874,9 @@ async function renderAdminUsers() {
         const confirmed = await confirmDialog(
           `Se borrará la cuenta ${user.email} y todo lo que tiene en el servidor: `
             + `${user.sessions} ${user.sessions === 1 ? "sesión" : "sesiones"} y `
-            + `${user.routines} ${user.routines === 1 ? "rutina" : "rutinas"}. No se puede deshacer. `
-            + "Lo que tenga en su móvil no se toca. ¿Borrar?",
+            + `${user.routines} ${user.routines === 1 ? "rutina" : "rutinas"}. `
+            + "Además, la próxima vez que abra la app con internet se borrará todo lo de su móvil. "
+            + "No se puede deshacer. ¿Borrar?",
           { title: "Borrar cuenta", confirmLabel: "Borrar cuenta", danger: true },
         );
         if (!confirmed) return;

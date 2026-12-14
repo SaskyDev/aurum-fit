@@ -27,6 +27,7 @@ from app.security import (
     revoke_token,
     verify_password,
 )
+from app.admin import public_router as accounts_router
 from app.admin import router as admin_router
 from app.feedback import router as feedback_router
 from app.sessions import router as sessions_router
@@ -38,6 +39,7 @@ app.include_router(sessions_router)
 app.include_router(sync_router)
 app.include_router(feedback_router)
 app.include_router(admin_router)
+app.include_router(accounts_router)
 
 # CORS: la app se sirve desde otra dirección (GitHub Pages, o localhost en
 # desarrollo) y el navegador solo deja que hable con la API si la API dice

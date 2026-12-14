@@ -303,6 +303,29 @@ export async function resetPassword(base, account, userId, { fetchImpl } = {}) {
   return result.data.password;
 }
 
+// ¿La cuenta maestra ha borrado esta cuenta? null si no se puede saber
+// (sin conexión): en ese caso no se toca nada.
+export async function accountDeleted(base, userId, { fetchImpl } = {}) {
+  try {
+    const result = await request(base, `/api/accounts/${encodeURIComponent(userId)}/deleted`, { fetchImpl });
+    return result.status === 200 ? result.data?.deleted === true : null;
+  } catch {
+    return null;
+  }
+}
+
+// Vacía todo lo que la app guarda en este móvil. Solo se usa cuando la cuenta
+// ha sido borrada. La dirección del servidor de pruebas no es un dato
+// personal y se conserva.
+export function wipeLocalData(storage) {
+  const keys = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key.startsWith("aurum-fit") && key !== API_OVERRIDE_KEY) keys.push(key);
+  }
+  keys.forEach((key) => storage.removeItem(key));
+}
+
 export async function deleteUser(base, account, userId, { fetchImpl } = {}) {
   const result = await request(base, `/api/admin/users/${encodeURIComponent(userId)}`, {
     method: "DELETE",

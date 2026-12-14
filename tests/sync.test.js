@@ -11,6 +11,7 @@ import {
   saveMarks,
   syncOnce,
 } from "../sync.js";
+import * as sync from "../sync.js";
 
 function memoryStorage() {
   const data = new Map();
@@ -206,4 +207,25 @@ test("la pantalla de cuentas es solo de la cuenta maestra y pinta como texto", a
   assert.match(app, /\$\("adminUsersRow"\)\.hidden = !account\?\.isAdmin;/);
   const view = app.slice(app.indexOf("async function renderAdminUsers"), app.indexOf('$("adminUsersRow").addEventListener'));
   assert.doesNotMatch(view, /innerHTML|insertAdjacentHTML/);
+});
+
+test("si la cuenta se borra, el móvil se vacía entero (menos la API de pruebas)", async () => {
+  const store = new Map([
+    ["aurum-fit-v2", "{}"], ["aurum-fit-v2-backup", "{}"], ["aurum-fit-account", "{}"],
+    ["aurum-fit-sync", "{}"], ["aurum-fit-api-base", "http://x"], ["otra-app", "1"],
+  ]);
+  const storage = {
+    get length() { return store.size; },
+    key: (i) => [...store.keys()][i],
+    removeItem: (k) => store.delete(k),
+  };
+  sync.wipeLocalData(storage);
+  assert.deepEqual([...store.keys()].sort(), ["aurum-fit-api-base", "otra-app"]);
+
+  const answer = (deleted) => async () => ({ status: 200, json: async () => ({ deleted }) });
+  assert.equal(await sync.accountDeleted("http://api", "u1", { fetchImpl: answer(true) }), true);
+  assert.equal(await sync.accountDeleted("http://api", "u1", { fetchImpl: answer(false) }), false);
+  // Sin conexión no se sabe, y entonces no se borra nada.
+  const offline = async () => { throw new TypeError("offline"); };
+  assert.equal(await sync.accountDeleted("http://api", "u1", { fetchImpl: offline }), null);
 });

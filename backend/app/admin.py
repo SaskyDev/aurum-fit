@@ -12,10 +12,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from app.db import DB, get_db
+from app.db import DB, get_db, utcnow
 from app.security import admin_emails, current_user_id, hash_password, is_admin
 
 router = APIRouter(prefix="/api/admin", tags=["administración"])
+public_router = APIRouter(tags=["cuentas"])
 
 
 def require_admin(
@@ -95,11 +96,23 @@ def delete_user(
     """Borra una cuenta y todo lo suyo del servidor (por si hay un problema con
     alguien). Las claves foráneas en cascada se llevan sesiones, series,
     rutinas, ejercicios y tokens; sus sugerencias se quedan, sin autor.
-    Lo que tenga en su móvil no se toca: eso es suyo."""
+    Su app, al conectarse, vacía también el móvil (ver account_deleted)."""
     if user_id == admin_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La cuenta maestra no se puede borrar desde aquí.")
     with db.cursor() as cursor:
         cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
         if cursor.rowcount == 0:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa cuenta no existe.")
+        # Se recuerda el ID para que su app vacíe el móvil al conectarse.
+        cursor.execute("INSERT INTO deleted_accounts (user_id, deleted_at) VALUES (%s, %s)", (user_id, utcnow()))
     db.commit()
+
+
+@public_router.get("/api/accounts/{user_id}/deleted")
+def account_deleted(user_id: str, db: Annotated[DB, Depends(get_db)]) -> dict[str, bool]:
+    """Sin login a propósito: la app lo pregunta justo cuando su token ya no
+    vale. El ID es un UUID que solo conoce ese móvil, y la respuesta solo dice
+    sí o no."""
+    with db.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM deleted_accounts WHERE user_id = %s", (user_id,))
+        return {"deleted": cursor.fetchone() is not None}
