@@ -89,6 +89,13 @@ def current_user_id(
     return row["user_id"]
 
 
+def revoke_other_tokens(db: DB, user_id: str, authorization: str | None) -> None:
+    """Cierra la sesión en todos los móviles menos en el que hace la petición."""
+    keep = _token_hash((authorization or "").removeprefix("Bearer "))
+    with db.cursor() as cursor:
+        cursor.execute("DELETE FROM auth_tokens WHERE user_id = %s AND token_hash <> %s", (user_id, keep))
+
+
 def revoke_token(db: DB, authorization: str | None) -> None:
     """Cerrar sesión: el token deja de valer en el acto (por eso no es un JWT)."""
     if authorization and authorization.startswith("Bearer "):

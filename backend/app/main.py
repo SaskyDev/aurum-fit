@@ -21,6 +21,7 @@ from app.security import (
     current_user_id,
     hash_password,
     is_admin,
+    revoke_other_tokens,
     login_blocked,
     record_failure,
     revoke_token,
@@ -123,6 +124,35 @@ def login(data: Credentials, db: Annotated[DB, Depends(get_db)]) -> TokenOut:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email o contraseña incorrectos.")
     clear_failures(email)
     return TokenOut(token=create_token(db, user["id"]), user_id=user["id"])
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@app.put("/api/auth/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    data: PasswordChange,
+    user_id: Annotated[str, Depends(current_user_id)],
+    db: Annotated[DB, Depends(get_db)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """Cada uno cambia la suya. Se pide la actual para que un móvil olvidado
+    abierto no baste para quitarle la cuenta a nadie."""
+    with db.cursor() as cursor:
+        cursor.execute("SELECT email, password_hash FROM users WHERE id = %s", (user_id,))
+        user = cursor.fetchone()
+    if login_blocked(user["email"]):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Demasiados intentos. Espera unos minutos.")
+    if not verify_password(user["password_hash"], data.current_password):
+        record_failure(user["email"])
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "La contraseña actual no es correcta.")
+    with db.cursor() as cursor:
+        cursor.execute("UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(data.new_password), user_id))
+    # Este móvil sigue dentro; los demás tendrán que entrar con la nueva.
+    revoke_other_tokens(db, user_id, authorization)
+    db.commit()
 
 
 @app.get("/api/me")

@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=103";
-import { BODY_FIGURES } from "./body-paths.js?v=103";
-import * as sync from "./sync.js?v=103";
+} from "./core.js?v=104";
+import { BODY_FIGURES } from "./body-paths.js?v=104";
+import * as sync from "./sync.js?v=104";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -4374,7 +4374,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=103", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=104", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5588,6 +5588,26 @@ function scheduleSync() {
   syncTimer = window.setTimeout(runSync, 3000);
 }
 
+$("changePasswordForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("changePasswordBtn");
+  button.disabled = true;
+  try {
+    await sync.changePassword(API_BASE, account, $("currentPassword").value, $("newPassword").value);
+    event.target.reset();
+    event.target.closest("details").open = false;
+    showNotice("Contraseña cambiada. En tus otros móviles tendrás que entrar con la nueva.", { area: "appNotice" });
+  } catch (error) {
+    if (error instanceof sync.AuthError) {
+      signOutLocally("Tu sesión ha caducado. Vuelve a entrar.");
+    } else {
+      showNotice(error.message || "Sin conexión. Prueba otra vez con internet.", { error: true, area: "appNotice" });
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("accountForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const mode = event.submitter?.value === "register" ? "register" : "login";
@@ -5735,45 +5755,39 @@ async function renderAdminUsers() {
     const meta = document.createElement("small");
     meta.textContent = `Alta ${shortDate(user.created_at)} · ${user.sessions} sesiones · `
       + `${user.routines} rutinas · última subida ${shortDate(user.last_upload)}`;
-    const form = document.createElement("form");
-    form.className = "admin-reset-form";
-    const input = document.createElement("input");
-    input.type = "text"; // se ve a propósito: hay que pasársela a la persona
-    input.minLength = 8;
-    input.maxLength = 128;
-    input.autocomplete = "off";
-    input.placeholder = "Contraseña nueva (mín. 8)";
-    input.setAttribute("aria-label", `Contraseña nueva para ${user.email}`);
+    const reset = document.createElement("div");
+    reset.className = "admin-reset";
     const button = document.createElement("button");
-    button.type = "submit";
+    button.type = "button";
     button.className = "button button-quiet";
-    button.textContent = "Resetear";
-    form.append(input, button);
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const password = input.value;
-      if (password.length < 8) {
-        showNotice("La contraseña nueva necesita al menos 8 caracteres.", { error: true, area: "appNotice" });
-        return;
-      }
+    button.textContent = "Resetear contraseña";
+    const result = document.createElement("code");
+    result.hidden = true;
+    reset.append(button, result);
+    button.addEventListener("click", async () => {
       const confirmed = await confirmDialog(
-        `Se cambiará la contraseña de ${user.email} y se cerrará su sesión en todos sus móviles. `
-          + "Sus datos no se tocan. ¿Cambiarla?",
-        { title: "Resetear contraseña", confirmLabel: "Cambiar" },
+        `Se creará una contraseña provisional para ${user.email} y se cerrará su sesión en todos sus móviles. `
+          + "Sus datos no se tocan. ¿Resetear?",
+        { title: "Resetear contraseña", confirmLabel: "Resetear" },
       );
       if (!confirmed) return;
       button.disabled = true;
       try {
-        await sync.resetPassword(API_BASE, account, user.id, password);
-        input.value = "";
-        showNotice(`Contraseña de ${user.email} cambiada. Pásasela por privado.`, { area: "appNotice" });
+        const password = await sync.resetPassword(API_BASE, account, user.id);
+        result.textContent = password;
+        result.hidden = false;
+        await navigator.clipboard?.writeText(password).catch(() => {});
+        showNotice(
+          `Provisional de ${user.email}: ${password} (copiada). Pásasela y que la cambie al entrar.`,
+          { area: "appNotice" },
+        );
       } catch (error) {
         showNotice(error.message, { error: true, area: "appNotice" });
       } finally {
         button.disabled = false;
       }
     });
-    row.append(email, meta, form);
+    row.append(email, meta, reset);
     list.append(row);
   }
 }

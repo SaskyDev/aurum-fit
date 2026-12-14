@@ -292,12 +292,24 @@ export async function loadUsers(base, account, { fetchImpl } = {}) {
   return result.data;
 }
 
-export async function resetPassword(base, account, userId, password, { fetchImpl } = {}) {
+// Devuelve la contraseña provisional que ha generado el servidor.
+export async function resetPassword(base, account, userId, { fetchImpl } = {}) {
   const result = await request(base, `/api/admin/users/${encodeURIComponent(userId)}/password`, {
     method: "PUT",
     token: account.token,
-    body: { password },
     fetchImpl,
   });
-  if (result.status >= 300) throw new Error(apiMessage(result, "No se pudo cambiar la contraseña."));
+  if (result.status !== 200) throw new Error(apiMessage(result, "No se pudo resetear la contraseña."));
+  return result.data.password;
+}
+
+export async function changePassword(base, account, currentPassword, newPassword, { fetchImpl } = {}) {
+  const result = await request(base, "/api/auth/password", {
+    method: "PUT",
+    token: account.token,
+    body: { current_password: currentPassword, new_password: newPassword },
+    fetchImpl,
+  });
+  if (result.status === 401) throw new AuthError();
+  if (result.status !== 204) throw new Error(apiMessage(result, "No se pudo cambiar la contraseña."));
 }

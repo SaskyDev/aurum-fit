@@ -5,11 +5,12 @@ entrena. Ni sesiones, ni series, ni rutinas de otra persona. A los usuarios se
 les ha dicho que nadie más ve sus datos, y es un dato de salud.
 """
 
+import secrets
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.db import DB, get_db
 from app.security import current_user_id, hash_password, is_admin
@@ -35,8 +36,12 @@ class UserSummary(BaseModel):
     last_upload: datetime | None
 
 
-class NewPassword(BaseModel):
-    password: str = Field(min_length=8, max_length=128)
+class TemporaryPassword(BaseModel):
+    password: str
+
+
+# Sin letras ni números que se confundan al copiarla a mano (l/1, o/0).
+ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
 @router.get("/users")
@@ -56,19 +61,21 @@ def list_users(
         return [UserSummary(**row) for row in cursor.fetchall()]
 
 
-@router.put("/users/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/users/{user_id}/password")
 def reset_password(
     user_id: str,
-    data: NewPassword,
     _: Annotated[str, Depends(require_admin)],
     db: Annotated[DB, Depends(get_db)],
-) -> None:
-    """Para quien ha olvidado su contraseña (la app no tiene recuperación por email)."""
+) -> TemporaryPassword:
+    """Para quien la ha olvidado (no hay recuperación por email). Se genera una
+    provisional; el administrador se la pasa y la persona la cambia al entrar."""
+    password = "".join(secrets.choice(ALPHABET) for _ in range(10))
     with db.cursor() as cursor:
-        cursor.execute("UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(data.password), user_id))
+        cursor.execute("UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(password), user_id))
         if cursor.rowcount == 0:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa cuenta no existe.")
         # Se cierran todas sus sesiones abiertas: si alguien le robó la
         # contraseña, también pierde el acceso.
         cursor.execute("DELETE FROM auth_tokens WHERE user_id = %s", (user_id,))
     db.commit()
+    return TemporaryPassword(password=password)

@@ -30,24 +30,47 @@ def test_una_cuenta_normal_no_ve_la_lista_ni_resetea(make_account, monkeypatch):
     monkeypatch.setenv("ADMIN_EMAILS", me(admin)["email"])
     assert client.get("/api/admin/users", headers=user).status_code == 403
     assert client.get("/api/admin/users").status_code == 401
-    r = client.put(f"/api/admin/users/{me(admin)['id']}/password", json={"password": "secuestrada-123"}, headers=user)
+    r = client.put(f"/api/admin/users/{me(admin)['id']}/password", headers=user)
     assert r.status_code == 403
 
 
-def test_resetear_cambia_la_contrasena_y_cierra_sus_sesiones(make_account, monkeypatch):
+def test_resetear_genera_una_provisional_y_cierra_sus_sesiones(make_account, monkeypatch):
     admin, user = make_account(), make_account()
     monkeypatch.setenv("ADMIN_EMAILS", me(admin)["email"])
     info = me(user)
-    r = client.put(f"/api/admin/users/{info['id']}/password", json={"password": "nueva-clave-123"}, headers=admin)
-    assert r.status_code == 204
-    # Su token viejo ya no vale, la contraseña vieja tampoco y la nueva sí.
+    r = client.put(f"/api/admin/users/{info['id']}/password", headers=admin)
+    assert r.status_code == 200
+    temporary = r.json()["password"]
+    assert len(temporary) == 10
+    # Su token viejo ya no vale, la contraseña vieja tampoco y la provisional sí.
     assert client.get("/api/me", headers=user).status_code == 401
     assert client.post("/api/auth/login", json={"email": info["email"], "password": "contraseña-larga"}).status_code == 401
-    assert client.post("/api/auth/login", json={"email": info["email"], "password": "nueva-clave-123"}).status_code == 200
+    assert client.post("/api/auth/login", json={"email": info["email"], "password": temporary}).status_code == 200
+    # Dos reseteos no dan la misma.
+    assert client.put(f"/api/admin/users/{info['id']}/password", headers=admin).json()["password"] != temporary
 
 
 def test_resetear_una_cuenta_que_no_existe_da_404(make_account, monkeypatch):
     admin = make_account()
     monkeypatch.setenv("ADMIN_EMAILS", me(admin)["email"])
-    r = client.put("/api/admin/users/no-existe/password", json={"password": "nueva-clave-123"}, headers=admin)
+    r = client.put("/api/admin/users/no-existe/password", headers=admin)
     assert r.status_code == 404
+
+
+def test_cada_uno_cambia_su_contrasena_con_la_actual(make_account):
+    phone, user = make_account(), None
+    info = me(phone)
+    # Segundo móvil de la misma cuenta.
+    other = {"Authorization": "Bearer " + client.post("/api/auth/login", json={"email": info["email"], "password": "contraseña-larga"}).json()["token"]}
+
+    bad = client.put("/api/auth/password", json={"current_password": "no-es-esta", "new_password": "otra-clave-123"}, headers=phone)
+    assert bad.status_code == 403
+    assert client.put("/api/auth/password", json={"current_password": "contraseña-larga", "new_password": "corta"}, headers=phone).status_code == 422
+    assert client.put("/api/auth/password", json={"current_password": "contraseña-larga", "new_password": "otra-clave-123"}).status_code == 401
+
+    ok = client.put("/api/auth/password", json={"current_password": "contraseña-larga", "new_password": "otra-clave-123"}, headers=phone)
+    assert ok.status_code == 204
+    assert client.get("/api/me", headers=phone).status_code == 200  # este móvil sigue dentro
+    assert client.get("/api/me", headers=other).status_code == 401  # el otro, fuera
+    assert client.post("/api/auth/login", json={"email": info["email"], "password": "contraseña-larga"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": info["email"], "password": "otra-clave-123"}).status_code == 200

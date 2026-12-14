@@ -21,10 +21,10 @@
         } catch {}
       })();
     </script>
-    <link rel="manifest" href="manifest.json?v=103" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=103" />
-    <link rel="apple-touch-icon" href="icon.svg?v=103" />
-    <link rel="stylesheet" href="styles.css?v=103" />
+    <link rel="manifest" href="manifest.json?v=104" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=104" />
+    <link rel="apple-touch-icon" href="icon.svg?v=104" />
+    <link rel="stylesheet" href="styles.css?v=104" />
   </head>
   <body>
     <main>
@@ -714,6 +714,14 @@
               <button id="syncNowBtn" class="button button-secondary" type="button">Sincronizar ahora</button>
               <button id="logoutBtn" class="button button-quiet" type="button">Cerrar sesión</button>
             </div>
+            <details class="change-password">
+              <summary>Cambiar contraseña</summary>
+              <form id="changePasswordForm" class="form-grid compact-form-grid">
+                <label class="wide">Contraseña actual<input id="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>
+                <label class="wide">Contraseña nueva <span>mín. 8</span><input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></label>
+                <button id="changePasswordBtn" class="button button-secondary wide" type="submit">Guardar contraseña</button>
+              </form>
+            </details>
           </div>
         </section>
 
@@ -768,6 +776,6 @@
 
     </main>
 
-    <script type="module" src="app.js?v=103"></script>
+    <script type="module" src="app.js?v=104"></script>
   </body>
 </html>
