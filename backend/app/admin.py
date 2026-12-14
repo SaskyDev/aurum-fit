@@ -56,7 +56,8 @@ def list_users(
         cursor.execute(
             "SELECT u.id, u.email, u.created_at,"
             " (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS sessions,"
-            " (SELECT COUNT(*) FROM routines r WHERE r.user_id = u.id) AS routines,"
+            # Solo las activas: las archivadas la persona ya no las ve en su móvil.
+            " (SELECT COUNT(*) FROM routines r WHERE r.user_id = u.id AND r.status = 'active') AS routines,"
             " (SELECT MAX(s.received_at) FROM sessions s WHERE s.user_id = u.id) AS last_upload"
             " FROM users u ORDER BY u.created_at DESC"
         )
