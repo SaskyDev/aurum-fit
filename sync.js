@@ -13,7 +13,9 @@
 
 export const ACCOUNT_KEY = "aurum-fit-account";
 export const SYNC_KEY = "aurum-fit-sync";
-export const PRODUCTION_API = "https://saskynas.tail2deda2.ts.net";
+// Puerto 8443 y no 443: el plugin de Tailscale de Unraid reserva el 443 para
+// su propia web y borra cualquier Funnel que lo use.
+export const PRODUCTION_API = "https://saskynas.tail2deda2.ts.net:8443";
 
 export const API_OVERRIDE_KEY = "aurum-fit-api-base";
 

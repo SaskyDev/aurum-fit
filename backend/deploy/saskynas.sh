@@ -54,6 +54,10 @@ until [[ $(docker inspect -f '{{.State.Health.Status}}' aurum-fit-db) == healthy
 
 # La API se recrea en cada despliegue (no guarda nada). Solo escucha en
 # 127.0.0.1: desde fuera se llega únicamente por Tailscale Funnel (HTTPS).
+# Funnel (una vez, ya hecho): ALLOW_FUNNEL="1" en
+# /boot/config/plugins/tailscale/tailscale.cfg y
+#   tailscale funnel --bg --https=8443 http://127.0.0.1:8000
+# En el 443 no: el plugin lo reserva para la web de Unraid y lo borra.
 docker rm -f aurum-fit-api >/dev/null 2>&1 || true
 docker run -d --name aurum-fit-api --network $NET --restart unless-stopped \
   --env-file "$ENV_FILE" -p 127.0.0.1:8000:8000 \
