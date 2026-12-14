@@ -1,2 +1,6 @@
 # Secretos locales: nunca a git.
 .env
+# Entorno de Python que crea uv: se regenera con "uv sync".
+.venv/
+__pycache__/
+.pytest_cache/

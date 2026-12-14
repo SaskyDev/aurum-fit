@@ -26,6 +26,23 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
+-- auth_tokens: las sesiones de login abiertas (un token por móvil).
+-- Token aleatorio guardado en BD y no JWT: así se puede revocar (cerrar sesión,
+-- o cuando Alex resetea una contraseña a mano), cosa que un JWT no permite.
+-- ---------------------------------------------------------------------------
+CREATE TABLE auth_tokens (
+  -- Se guarda el SHA-256 del token, nunca el token: si alguien roba la base de
+  -- datos, no puede entrar con lo que hay aquí. SHA-256 basta (y no Argon2)
+  -- porque el token es aleatorio y largo: no se puede adivinar probando.
+  token_hash CHAR(64)    NOT NULL PRIMARY KEY,
+  user_id    CHAR(36)    NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  -- Largo a propósito: el móvil puede pasar semanas sin conexión.
+  expires_at DATETIME(3) NOT NULL,
+  CONSTRAINT fk_auth_tokens_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
 -- exercises: los ejercicios de cada usuario, con sus músculos.
 -- Se suben una vez y no se editan.
 -- ---------------------------------------------------------------------------

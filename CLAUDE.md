@@ -10,8 +10,13 @@ no volver a discutirlo cada vez.
 
 ## El producto
 
-PWA local-first en español, sin cuentas y sin backend. Todo vive en el navegador
-del usuario. No hay dependencias de ejecución: HTML, CSS y JavaScript a pelo.
+PWA local-first en español. La app: HTML, CSS y JavaScript a pelo, sin
+dependencias de ejecución. Desde diciembre de 2026 tiene **backend con cuentas**
+(`backend/`: Python + FastAPI + MariaDB): cada persona entra con su login y el
+servidor guarda su copia. **El móvil sigue siendo la fuente de verdad y la app
+sigue funcionando sin conexión**: el servidor es sincronización y copia, no el
+origen del dato. Las reglas de sincronización y el porqué de cada tabla están
+en `backend/db/schema.sql`.
 
 ```bash
 python3 -m http.server 8000                 # servir la app
@@ -19,9 +24,19 @@ node --test                                 # todas las pruebas
 node scripts/check-muscle-palette.mjs       # escala del mapa y daltonismo
 node scripts/check-theme-contrast.mjs       # contraste del tema claro
 node scripts/bump-cache-version.mjs 66      # subir la versión de caché
+
+# backend (desde backend/; MariaDB en Docker con colima)
+docker compose up -d                        # base de datos
+uv run --env-file .env uvicorn app.main:app --reload   # API en :8000 (/docs)
+uv run --env-file .env pytest               # pruebas del backend
 ```
 
 ## Reglas que no se negocian
+
+**Nadie ve los datos de otro.** Toda ruta con datos de usuario filtra por el
+usuario que sale del token (`current_user_id`), nunca por un ID que mande el
+cliente. Cada ruta nueva lleva su prueba de que con el token de otra cuenta no
+se ven sus datos.
 
 **No se inventan métricas.** Si un dato no se puede recalcular desde el historial
 del usuario, no se muestra. Nada de porcentajes de progreso estimados, de
