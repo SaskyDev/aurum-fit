@@ -193,8 +193,10 @@ test("las confirmaciones usan un diálogo accesible propio y no window.confirm",
 
   const confirmaciones = app.match(/await confirmDialog\(/g) ?? [];
   // La eliminación global y descartar un borrador son acciones destructivas.
-  assert.equal(confirmaciones.length, 11);
+  // Cerrar sesión avisa si quedan cambios sin subir a la cuenta.
+  assert.equal(confirmaciones.length, 12);
   assert.match(app, /title: "Descartar borrador"/);
+  assert.match(app, /title: "Cerrar sesión"/);
 });
 
 test("el catálogo avisa de los ejercicios sin revisión profesional", () => {

@@ -54,8 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=99";
-import { BODY_FIGURES } from "./body-paths.js?v=99";
+} from "./core.js?v=100";
+import { BODY_FIGURES } from "./body-paths.js?v=100";
+import * as sync from "./sync.js?v=100";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -153,6 +154,13 @@ let exerciseProgressExpanded = false;
 const noticeTimers = new Map();
 let sessionElapsedIntervalId = null;
 let navAnimationTimer = null;
+// Cuenta y sincronización (ver el bloque de abajo y sync.js). Arriba para que
+// commit() pueda usarlas desde el primer momento.
+const API_BASE = sync.apiBaseFor(location.hostname, localStorage);
+let account = sync.loadAccount(localStorage);
+let syncRunning = null;
+let syncMessage = "";
+let syncTimer = null;
 
 function getTargets(targetState = state) {
   return { ...defaultTargets, ...(targetState.owner?.targets ?? {}) };
@@ -258,7 +266,7 @@ darkModeMedia.addEventListener?.("change", () => {
 });
 
 function setSettingsView(view = "menu") {
-  settingsView = ["menu", "profile", "goals", "appearance", "workout", "data"].includes(view)
+  settingsView = ["menu", "profile", "goals", "appearance", "workout", "data", "sync"].includes(view)
     ? view
     : "menu";
   document.querySelectorAll("[data-settings-view]").forEach((element) => {
@@ -273,6 +281,7 @@ function setSettingsView(view = "menu") {
     appearance: "Apariencia",
     workout: "Entrenamiento",
     data: "Datos y copias",
+    sync: "Cuenta y copia",
   };
   $("settingsPageTitle").textContent = titles[settingsView] ?? "Ajustes";
   $("settingsSaveBtn").hidden = !["profile", "goals", "appearance", "workout"].includes(settingsView);
@@ -318,6 +327,7 @@ function commit(change, successMessage = "Guardado automáticamente.", { preserv
     state = persistState(localStorage, next, preserveUpdatedAt ? next.meta.updatedAt : new Date().toISOString());
     render();
     if (successMessage) showNotice(successMessage);
+    scheduleSync();
     return true;
   } catch (error) {
     showNotice(error.message || "No se pudo guardar el cambio.", { error: true });
@@ -1860,6 +1870,7 @@ function renderSettings() {
   $("demoDataSummary").textContent = demoSessions || demoDays
     ? `Demo activa: ${demoDays.toLocaleString("es-ES")} días y ${demoSessions.toLocaleString("es-ES")} entrenamientos ficticios.`
     : "Carga una historia ficticia para revisar Diario, progreso, rutinas y nutrición sin esperar semanas.";
+  renderAccount();
   setSettingsView(settingsView);
 }
 
@@ -4354,7 +4365,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=99", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=100", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5478,6 +5489,138 @@ syncNewRoutineCardioVisibility();
 renderRoutineCreationStep();
 syncAddRoutineCardioVisibility();
 setDailyForm(today);
+// --- Cuenta y sincronización --------------------------------------------------
+// La lógica vive en sync.js; aquí solo se conecta con la pantalla y con el
+// estado. Nada de esto bloquea la app: si falla, se queda en "pendiente".
+
+function renderAccount() {
+  const signedIn = Boolean(account);
+  $("accountForm").hidden = signedIn;
+  $("accountPanel").hidden = !signedIn;
+  if (!signedIn) {
+    $("settingsSyncSummary").textContent = "Sin cuenta: solo en este móvil";
+    return;
+  }
+  const pending = sync.countPending(state, sync.loadMarks(localStorage, account.userId));
+  const status = syncRunning
+    ? "Sincronizando…"
+    : syncMessage || (pending ? `${pending} cambios pendientes de subir.` : "Todo guardado en tu cuenta.");
+  $("accountEmailLabel").textContent = account.email;
+  $("syncStatus").textContent = status;
+  $("settingsSyncSummary").textContent = pending ? `${account.email} · ${pending} pendientes` : account.email;
+  $("syncNowBtn").disabled = Boolean(syncRunning);
+}
+
+function applyRemote(merge) {
+  const next = structuredClone(state);
+  const added = merge(next);
+  if (added.sessions || added.routines || added.exercises) {
+    state = persistState(localStorage, next, next.meta.updatedAt);
+    render();
+  }
+  return added;
+}
+
+function signOutLocally(message) {
+  account = null;
+  sync.saveAccount(localStorage, null);
+  syncMessage = message;
+  renderAccount();
+}
+
+async function runSync() {
+  if (!account || !navigator.onLine) {
+    renderAccount();
+    return null;
+  }
+  if (syncRunning) return syncRunning;
+  syncRunning = (async () => {
+    renderAccount();
+    try {
+      const report = await sync.syncOnce({
+        base: API_BASE,
+        account,
+        storage: localStorage,
+        getState: () => state,
+        applyRemote,
+      });
+      syncMessage = report.rejected
+        ? `${report.rejected} elementos no se pudieron subir; siguen en el móvil.`
+        : "";
+      return report;
+    } catch (error) {
+      if (error instanceof sync.AuthError) {
+        signOutLocally(error.message);
+        showNotice(error.message, { error: true, area: "appNotice" });
+      } else if (error instanceof TypeError) {
+        // fetch lanza TypeError sin conexión o con el servidor apagado.
+        syncMessage = "Sin conexión con el servidor. Se reintentará.";
+      } else {
+        syncMessage = error.message || "No se pudo sincronizar. Se reintentará.";
+      }
+      return null;
+    } finally {
+      syncRunning = null;
+      renderAccount();
+    }
+  })();
+  return syncRunning;
+}
+
+// Tras guardar algo, sube en unos segundos (agrupa varios cambios seguidos).
+function scheduleSync() {
+  if (!account) return;
+  window.clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(runSync, 3000);
+}
+
+$("accountForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const mode = event.submitter?.value === "register" ? "register" : "login";
+  const email = $("accountEmail").value.trim();
+  const password = $("accountPassword").value;
+  const buttons = [$("accountLoginBtn"), $("accountRegisterBtn")];
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    account = await sync.authenticate(API_BASE, mode, email, password);
+    sync.saveAccount(localStorage, account);
+    $("accountPassword").value = "";
+    syncMessage = "";
+    showNotice(
+      mode === "register" ? "Cuenta creada. Subiendo tus datos…" : "Sesión iniciada. Sincronizando…",
+      { area: "appNotice" },
+    );
+    const report = await runSync();
+    if (report) {
+      showNotice(
+        `Listo: ${report.uploaded} subidos y ${report.downloaded} recuperados de tu cuenta.`,
+        { area: "appNotice" },
+      );
+    }
+  } catch (error) {
+    showNotice(error.message, { error: true, area: "appNotice" });
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+    renderAccount();
+  }
+});
+
+$("syncNowBtn").addEventListener("click", runSync);
+
+$("logoutBtn").addEventListener("click", async () => {
+  const pending = sync.countPending(state, sync.loadMarks(localStorage, account.userId));
+  const confirmed = await confirmDialog(
+    (pending ? `Hay ${pending} cambios sin subir: quedarán solo en este móvil. ` : "")
+      + "Tus datos no se borran del móvil. ¿Cerrar sesión?",
+    { title: "Cerrar sesión", confirmLabel: "Cerrar sesión" },
+  );
+  if (!confirmed) return;
+  await sync.logout(API_BASE, account);
+  signOutLocally("");
+});
+
+window.addEventListener("online", runSync);
+
 render();
 loadCatalog();
 
@@ -5509,3 +5652,4 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     .then((registration) => registration.update())
     .catch(reportServiceWorkerUpdateFailure);
 }
+runSync();

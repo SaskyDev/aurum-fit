@@ -16,7 +16,8 @@ dependencias de ejecución. Desde diciembre de 2026 tiene **backend con cuentas*
 servidor guarda su copia. **El móvil sigue siendo la fuente de verdad y la app
 sigue funcionando sin conexión**: el servidor es sincronización y copia, no el
 origen del dato. Las reglas de sincronización y el porqué de cada tabla están
-en `backend/db/schema.sql`.
+en `backend/db/schema.sql`. La parte de la app vive en `sync.js`: no hay cola
+aparte, lo pendiente se calcula comparando el estado con marcas de "ya subido".
 
 ```bash
 python3 -m http.server 8000                 # servir la app
@@ -29,6 +30,8 @@ node scripts/bump-cache-version.mjs 66      # subir la versión de caché
 docker compose up -d                        # base de datos
 uv run --env-file .env uvicorn app.main:app --reload   # API en :8000 (/docs)
 uv run --env-file .env pytest               # pruebas del backend
+# desplegar en SaskyNAS: ver la cabecera de backend/deploy/saskynas.sh
+# (Unraid sin compose; datos y copias diarias en /mnt/disk1/appdata/aurum-fit)
 ```
 
 ## Reglas que no se negocian

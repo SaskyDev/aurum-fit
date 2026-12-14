@@ -6,33 +6,21 @@ Reglas (ver db/schema.sql):
 - Todo se filtra por el usuario del token (anti-IDOR).
 """
 
-import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 import pymysql
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pydantic.alias_generators import to_camel
+from pydantic import BaseModel, Field, model_validator
 
 from app.db import DB, get_db, utcnow
+from app.models import AppModel, payload_hash, payload_json, to_utc
 from app.security import current_user_id
 
 router = APIRouter(prefix="/api/sessions", tags=["sesiones"])
 
 Note = Annotated[str, Field(max_length=300)]
-
-
-class AppModel(BaseModel):
-    """Base de los modelos: acepta el JSON tal como lo guarda la app.
-
-    La app escribe en camelCase (startedAt) y Python en snake_case (started_at);
-    to_camel traduce de uno a otro. extra="ignore": los campos que la API aún no
-    usa no hacen fallar la subida (el móvil puede ir por delante del servidor).
-    """
-
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="ignore")
 
 
 class SetIn(AppModel):
@@ -48,6 +36,16 @@ class SetIn(AppModel):
     rpe: float | None = Field(default=None, ge=0, le=10)
     note: Note = ""
     completed_at: datetime | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_set_type(cls, data):
+        # Series antiguas guardaban isWarmup en vez de setType. La app las lee
+        # igual (core.js: validateSetInput); aquí se hace lo mismo para que el
+        # historial viejo no se quede sin poder subir.
+        if isinstance(data, dict) and data.get("status") == "completed" and not data.get("setType"):
+            data = {**data, "setType": "warmup" if data.get("isWarmup") else "effective"}
+        return data
 
     @model_validator(mode="after")
     def _done_or_skipped(self):
@@ -129,20 +127,6 @@ class SessionSummary(BaseModel):
     ended_at: datetime
 
 
-def _utc(value: datetime | None) -> datetime | None:
-    """La app manda "2026-12-14T18:00:00.000Z"; MariaDB guarda UTC sin zona."""
-    if value is None or value.tzinfo is None:
-        return value
-    return value.astimezone(UTC).replace(tzinfo=None)
-
-
-def _payload_hash(session: SessionIn) -> str:
-    # sort_keys: el mismo contenido da siempre el mismo texto, y por tanto el
-    # mismo hash, aunque las claves lleguen en otro orden.
-    canonical = json.dumps(session.model_dump(mode="json"), sort_keys=True)
-    return hashlib.sha256(canonical.encode()).hexdigest()
-
-
 @router.put("/{session_id}")
 def put_session(
     session_id: str,
@@ -153,7 +137,7 @@ def put_session(
 ) -> dict[str, str]:
     if session.id != session_id:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El ID de la URL y el de la sesión no coinciden.")
-    digest = _payload_hash(session)
+    digest = payload_hash(session)
 
     with db.cursor() as cursor:
         cursor.execute("SELECT user_id, payload_hash FROM sessions WHERE id = %s", (session_id,))
@@ -174,14 +158,14 @@ def put_session(
         with db.cursor() as cursor:
             cursor.execute(
                 "INSERT INTO sessions (id, user_id, session_type, source_type, routine_id, label,"
-                " snapshot, started_at, ended_at, duration_seconds, received_at, payload_hash)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " snapshot, started_at, ended_at, duration_seconds, received_at, payload_hash, payload)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     session.id, user_id, session.session_type, session.source.type,
                     session.source.routine_id, session.source.label,
                     json.dumps(session.source.snapshot) if session.source.snapshot else None,
-                    _utc(session.started_at), _utc(session.ended_at), session.duration_seconds,
-                    utcnow(), digest,
+                    to_utc(session.started_at), to_utc(session.ended_at), session.duration_seconds,
+                    utcnow(), digest, payload_json(session),
                 ),
             )
             for ex in session.exercises:
@@ -204,7 +188,7 @@ def put_session(
                         " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                         (
                             s.id, ex.id, s.order, s.plan_order, s.status, s.set_type, s.reps,
-                            s.load_kg, s.rir, s.rpe, s.note, _utc(s.completed_at),
+                            s.load_kg, s.rir, s.rpe, s.note, to_utc(s.completed_at),
                         ),
                     )
             if session.cardio:
@@ -223,7 +207,7 @@ def put_session(
                         c.pace_seconds_per500m, c.average_speed_kmh, c.pool_lengths,
                         c.pool_length_m, c.steps, c.elevation_gain_m, c.incline_percent,
                         c.resistance_level, c.average_heart_rate_bpm, c.calories_kcal,
-                        c.cadence_per_minute, c.average_power_watts, c.note, _utc(c.completed_at),
+                        c.cadence_per_minute, c.average_power_watts, c.note, to_utc(c.completed_at),
                     ),
                 )
         db.commit()

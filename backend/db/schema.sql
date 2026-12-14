@@ -44,10 +44,13 @@ CREATE TABLE auth_tokens (
 
 -- ---------------------------------------------------------------------------
 -- exercises: los ejercicios de cada usuario, con sus músculos.
--- Se suben una vez y no se editan.
+-- Si cambian en el móvil, se sobrescriben: gana el móvil.
 -- ---------------------------------------------------------------------------
 CREATE TABLE exercises (
-  id               VARCHAR(64)  NOT NULL PRIMARY KEY,  -- ID del móvil
+  -- ID del móvil. NO es único entre cuentas: los ejercicios del catálogo usan
+  -- su ID del catálogo (dataset-0001...), igual para todo el mundo. Por eso la
+  -- clave es el par (user_id, id): cada cuenta tiene su propio "dataset-0001".
+  id               VARCHAR(64)  NOT NULL,
   user_id          CHAR(36)     NOT NULL,
   name             VARCHAR(120) NOT NULL,
   measurement_type VARCHAR(30)  NOT NULL DEFAULT 'weight_reps',
@@ -58,6 +61,8 @@ CREATE TABLE exercises (
   -- entero y nunca se busca por dentro. NULL = ejercicio sin músculos repartidos.
   muscles          JSON         NULL,
   created_at       DATETIME(3)  NOT NULL,
+  payload          JSON         NOT NULL,  -- copia fiel para restaurar (ver sessions)
+  PRIMARY KEY (user_id, id),
   -- Borrar una cuenta borra en cadena todo lo suyo.
   CONSTRAINT fk_exercises_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -78,6 +83,7 @@ CREATE TABLE routines (
   created_at   DATETIME(3)  NOT NULL,
   -- La API solo acepta una versión con updated_at más nuevo que este.
   updated_at   DATETIME(3)  NOT NULL,
+  payload      JSON         NOT NULL,  -- copia fiel para restaurar (ver sessions)
   CONSTRAINT fk_routines_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -106,6 +112,10 @@ CREATE TABLE sessions (
   -- este hash: igual = "ya la tengo" (200); distinto = algo va mal (409) y se
   -- conserva la primera, porque el historial es inmutable.
   payload_hash     CHAR(64)     NOT NULL,
+  -- La sesión EXACTA que mandó el móvil. Las columnas de arriba sirven para
+  -- consultar (fechas, volumen...); esta copia sirve para devolverla idéntica
+  -- al restaurar en un móvil nuevo, incluidos campos que la API no usa.
+  payload          JSON         NOT NULL,
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   -- El historial se pide casi siempre como "las de este usuario, por fecha".
   INDEX idx_sessions_user_started (user_id, started_at)

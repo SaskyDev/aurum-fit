@@ -21,10 +21,10 @@
         } catch {}
       })();
     </script>
-    <link rel="manifest" href="manifest.json?v=99" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=99" />
-    <link rel="apple-touch-icon" href="icon.svg?v=99" />
-    <link rel="stylesheet" href="styles.css?v=99" />
+    <link rel="manifest" href="manifest.json?v=100" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=100" />
+    <link rel="apple-touch-icon" href="icon.svg?v=100" />
+    <link rel="stylesheet" href="styles.css?v=100" />
   </head>
   <body>
     <main>
@@ -566,6 +566,11 @@
               <span><strong>Perfil</strong><small id="settingsProfileSummary">Usuario local</small></span>
               <span class="settings-row-chevron" aria-hidden="true">›</span>
             </button>
+            <button class="settings-row" type="button" data-open-settings="sync">
+              <span class="settings-row-icon settings-icon-data"><svg class="ui-icon" aria-hidden="true"><use href="assets/icons.svg#copy"></use></svg></span>
+              <span><strong>Cuenta y copia</strong><small id="settingsSyncSummary">Sin cuenta: solo en este móvil</small></span>
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </button>
           </section>
 
           <section class="settings-group" aria-labelledby="settingsControlTitle">
@@ -676,6 +681,32 @@
           <button id="settingsSaveBtn" class="button button-accent button-large settings-save-button" type="submit" hidden>Guardar ajustes</button>
         </form>
 
+        <section id="settingsSyncView" class="settings-view settings-subview" data-settings-view="sync" hidden aria-labelledby="settingsSyncTitle">
+          <form id="accountForm" class="settings-section surface" novalidate>
+            <div class="settings-section-heading"><div><p class="eyebrow">Cuenta</p><h3 id="settingsSyncTitle">Guarda una copia en tu cuenta</h3></div></div>
+            <p class="muted">Tus datos siguen en este móvil y la app funciona sin conexión. Con cuenta, además, se guarda una copia para recuperarlos en otro móvil.</p>
+            <div class="form-grid compact-form-grid">
+              <label class="wide">Email<input id="accountEmail" type="email" autocomplete="username" inputmode="email" maxlength="254" required /></label>
+              <label class="wide">Contraseña <span>mín. 8</span><input id="accountPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required /></label>
+            </div>
+            <div class="settings-data-actions">
+              <button id="accountLoginBtn" class="button button-accent" type="submit" value="login">Entrar</button>
+              <button id="accountRegisterBtn" class="button button-secondary" type="submit" value="register">Crear cuenta</button>
+            </div>
+          </form>
+          <div id="accountPanel" class="settings-data surface" hidden>
+            <div>
+              <p class="eyebrow">Cuenta</p>
+              <h3 id="accountEmailLabel"></h3>
+              <p id="syncStatus" class="muted" role="status" aria-live="polite"></p>
+            </div>
+            <div class="settings-data-actions">
+              <button id="syncNowBtn" class="button button-secondary" type="button">Sincronizar ahora</button>
+              <button id="logoutBtn" class="button button-quiet" type="button">Cerrar sesión</button>
+            </div>
+          </div>
+        </section>
+
         <section id="settingsDataView" class="settings-view settings-subview" data-settings-view="data" hidden>
           <div class="settings-data surface">
             <div><p class="eyebrow">Tus datos</p><h3>Copias de seguridad</h3><p class="muted">Exporta o recupera tus datos locales cuando lo necesites.</p></div>
@@ -701,6 +732,6 @@
 
     </main>
 
-    <script type="module" src="app.js?v=99"></script>
+    <script type="module" src="app.js?v=100"></script>
   </body>
 </html>

@@ -2,6 +2,8 @@
 
 import hashlib
 import secrets
+import time
+from collections import defaultdict, deque
 from datetime import timedelta
 from typing import Annotated
 
@@ -84,3 +86,45 @@ def current_user_id(
     if row is None:
         raise unauthorized
     return row["user_id"]
+
+
+def revoke_token(db: DB, authorization: str | None) -> None:
+    """Cerrar sesión: el token deja de valer en el acto (por eso no es un JWT)."""
+    if authorization and authorization.startswith("Bearer "):
+        with db.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM auth_tokens WHERE token_hash = %s",
+                (_token_hash(authorization.removeprefix("Bearer ")),),
+            )
+        db.commit()
+
+
+# --- Freno a quien prueba contraseñas -----------------------------------------
+# Con la API abierta a internet, alguien podría probar miles de contraseñas
+# contra un email. Tras MAX_FAILURES fallos en WINDOW segundos, ese email queda
+# bloqueado hasta que pasen. Se cuenta por email, no por IP, porque detrás del
+# túnel de Tailscale todas las peticiones llegan con la misma IP.
+# ponytail: en memoria y por proceso; se borra al reiniciar. Si un día hay
+# varios procesos o servidores, pasarlo a la base de datos.
+MAX_FAILURES = 10
+WINDOW = 15 * 60
+_failures: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _recent(email: str, now: float) -> deque[float]:
+    attempts = _failures[email]
+    while attempts and attempts[0] <= now - WINDOW:
+        attempts.popleft()
+    return attempts
+
+
+def login_blocked(email: str) -> bool:
+    return len(_recent(email, time.monotonic())) >= MAX_FAILURES
+
+
+def record_failure(email: str) -> None:
+    _recent(email, time.monotonic()).append(time.monotonic())
+
+
+def clear_failures(email: str) -> None:
+    _failures.pop(email, None)

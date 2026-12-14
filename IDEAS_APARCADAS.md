@@ -80,3 +80,20 @@ Decisiones previas:
 - vista frontal/lateral, instrucciones, errores frecuentes y alternativa accesible
   en texto;
 - revisión profesional del contenido y límites de salud.
+
+## Backend: lo que se dejó simple a propósito (14/12/2026)
+
+- **Copias fuera del servidor.** Las copias diarias están en el mismo disco que
+  la base de datos y el array no tiene paridad: si muere ese disco, se pierden
+  las dos. Se desbloquea al montar el disco de 250 GB o copiar a otra máquina.
+  Mientras, cada móvil conserva sus propios datos.
+- **Freno del login en memoria.** Se reinicia con la API. Pasarlo a la base de
+  datos si un día hay varios procesos.
+- **Descarga completa en cada sincronización.** `GET /api/sync` devuelve todo el
+  historial. Con pocos usuarios sobra; añadir "desde fecha" si crece.
+- **Borrar rutinas o ejercicios no se sincroniza.** Una rutina se archiva (eso sí
+  viaja); un borrado real no llega al servidor. Hace falta un registro de
+  borrados si un día se permite borrar.
+- **Nutrición, diario y perfil no se sincronizan.** Solo entrenamiento (sesiones,
+  rutinas y ejercicios), que es lo que tiene tablas. Lo demás sigue solo en el
+  móvil y en la copia exportable.

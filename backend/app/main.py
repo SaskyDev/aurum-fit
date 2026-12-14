@@ -5,20 +5,43 @@ Arrancar en el Mac (desde backend/):
 Documentación automática del contrato: http://127.0.0.1:8000/docs
 """
 
+import os
 import uuid
 from typing import Annotated
 
 import pymysql
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 
 from app.db import DB, get_db, utcnow
-from app.security import create_token, current_user_id, hash_password, verify_password
+from app.security import (
+    clear_failures,
+    create_token,
+    current_user_id,
+    hash_password,
+    login_blocked,
+    record_failure,
+    revoke_token,
+    verify_password,
+)
 from app.sessions import router as sessions_router
+from app.sync import router as sync_router
 
 app = FastAPI(title="Aurum Fit API", version="0.1.0")
 # Cada recurso en su archivo; aquí solo se enchufan.
 app.include_router(sessions_router)
+app.include_router(sync_router)
+
+# CORS: la app se sirve desde otra dirección (GitHub Pages, o localhost en
+# desarrollo) y el navegador solo deja que hable con la API si la API dice
+# explícitamente que ese origen está permitido. Lista cerrada, nunca "*".
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o for o in os.environ.get("CORS_ORIGINS", "").split(",") if o],
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 # --- Formas de los datos que entran y salen (el "contrato") ------------------
@@ -75,16 +98,21 @@ def register(data: Credentials, db: Annotated[DB, Depends(get_db)]) -> TokenOut:
 
 @app.post("/api/auth/login")
 def login(data: Credentials, db: Annotated[DB, Depends(get_db)]) -> TokenOut:
-    with db.cursor() as cursor:
-        cursor.execute(
-            "SELECT id, password_hash FROM users WHERE email = %s",
-            (data.email.lower(),),
+    email = data.email.lower()
+    if login_blocked(email):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Demasiados intentos. Espera unos minutos y vuelve a probar.",
         )
+    with db.cursor() as cursor:
+        cursor.execute("SELECT id, password_hash FROM users WHERE email = %s", (email,))
         user = cursor.fetchone()
     # Mismo mensaje si el email no existe o si la contraseña está mal: así no
     # se puede usar el login para averiguar quién tiene cuenta.
     if not verify_password(user["password_hash"] if user else None, data.password):
+        record_failure(email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email o contraseña incorrectos.")
+    clear_failures(email)
     return TokenOut(token=create_token(db, user["id"]), user_id=user["id"])
 
 
@@ -98,3 +126,12 @@ def me(
     with db.cursor() as cursor:
         cursor.execute("SELECT id, email FROM users WHERE id = %s", (user_id,))
         return MeOut(**cursor.fetchone())
+
+
+@app.post("/api/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    db: Annotated[DB, Depends(get_db)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """Borra el token con el que se llama. Sin token no hace nada (ya estás fuera)."""
+    revoke_token(db, authorization)
