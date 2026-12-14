@@ -5493,6 +5493,8 @@ setDailyForm(today);
 // La lógica vive en sync.js; aquí solo se conecta con la pantalla y con el
 // estado. Nada de esto bloquea la app: si falla, se queda en "pendiente".
 
+const changesLabel = (count) => `${count} ${count === 1 ? "cambio" : "cambios"}`;
+
 function renderAccount() {
   const signedIn = Boolean(account);
   $("accountForm").hidden = signedIn;
@@ -5504,10 +5506,10 @@ function renderAccount() {
   const pending = sync.countPending(state, sync.loadMarks(localStorage, account.userId));
   const status = syncRunning
     ? "Sincronizando…"
-    : syncMessage || (pending ? `${pending} cambios pendientes de subir.` : "Todo guardado en tu cuenta.");
+    : syncMessage || (pending ? `${changesLabel(pending)} pendiente${pending === 1 ? "" : "s"} de subir.` : "Todo guardado en tu cuenta.");
   $("accountEmailLabel").textContent = account.email;
   $("syncStatus").textContent = status;
-  $("settingsSyncSummary").textContent = pending ? `${account.email} · ${pending} pendientes` : account.email;
+  $("settingsSyncSummary").textContent = pending ? `${account.email} · ${pending} pendiente${pending === 1 ? "" : "s"}` : account.email;
   $("syncNowBtn").disabled = Boolean(syncRunning);
 }
 
@@ -5545,7 +5547,9 @@ async function runSync() {
         applyRemote,
       });
       syncMessage = report.rejected
-        ? `${report.rejected} elementos no se pudieron subir; siguen en el móvil.`
+        ? report.rejected === 1
+          ? "1 elemento no se pudo subir; sigue en el móvil."
+          : `${report.rejected} elementos no se pudieron subir; siguen en el móvil.`
         : "";
       return report;
     } catch (error) {
@@ -5610,7 +5614,7 @@ $("syncNowBtn").addEventListener("click", runSync);
 $("logoutBtn").addEventListener("click", async () => {
   const pending = sync.countPending(state, sync.loadMarks(localStorage, account.userId));
   const confirmed = await confirmDialog(
-    (pending ? `Hay ${pending} cambios sin subir: quedarán solo en este móvil. ` : "")
+    (pending ? `Hay ${changesLabel(pending)} sin subir: quedará${pending === 1 ? "" : "n"} solo en este móvil. ` : "")
       + "Tus datos no se borran del móvil. ¿Cerrar sesión?",
     { title: "Cerrar sesión", confirmLabel: "Cerrar sesión" },
   );
