@@ -22,7 +22,9 @@ def test_la_maestra_ve_cuentas_con_recuentos_pero_no_entrenamientos(make_account
     row = rows[me(user)["email"]]
     assert row["sessions"] == 2 and row["routines"] == 0 and row["last_upload"]
     # Solo estos campos: ni sesiones, ni series, ni nada de lo que entrena.
-    assert set(row) == {"id", "email", "created_at", "sessions", "routines", "last_upload"}
+    assert set(row) == {"id", "email", "created_at", "sessions", "routines", "last_upload", "is_admin"}
+    assert row["is_admin"] is False and rows[me(admin)["email"]]["is_admin"] is True
+    assert client.get("/api/admin/users", headers=admin).json()[0]["email"] == me(admin)["email"]  # la maestra, primera
 
 
 def test_una_cuenta_normal_no_ve_la_lista_ni_resetea(make_account, monkeypatch):

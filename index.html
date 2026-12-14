@@ -21,10 +21,10 @@
         } catch {}
       })();
     </script>
-    <link rel="manifest" href="manifest.json?v=104" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=104" />
-    <link rel="apple-touch-icon" href="icon.svg?v=104" />
-    <link rel="stylesheet" href="styles.css?v=104" />
+    <link rel="manifest" href="manifest.json?v=105" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=105" />
+    <link rel="apple-touch-icon" href="icon.svg?v=105" />
+    <link rel="stylesheet" href="styles.css?v=105" />
   </head>
   <body>
     <main>
@@ -596,7 +596,7 @@
             </button>
             <button id="adminUsersRow" class="settings-row" type="button" data-open-settings="users" hidden>
               <span class="settings-row-icon settings-icon-profile"><svg class="ui-icon" aria-hidden="true"><use href="assets/icons.svg#diary"></use></svg></span>
-              <span><strong>Cuentas</strong><small>Solo cuenta maestra</small></span>
+              <span><strong>Cuentas</strong><small>Usuarios y contraseñas</small></span>
               <span class="settings-row-chevron" aria-hidden="true">›</span>
             </button>
             <button class="settings-row" type="button" data-open-settings="feedback">
@@ -706,7 +706,7 @@
           </form>
           <div id="accountPanel" class="settings-data surface" hidden>
             <div>
-              <p class="eyebrow">Cuenta</p>
+              <p id="accountKind" class="eyebrow">Tu cuenta</p>
               <h3 id="accountEmailLabel"></h3>
               <p id="syncStatus" class="muted" role="status" aria-live="polite"></p>
             </div>
@@ -715,11 +715,11 @@
               <button id="logoutBtn" class="button button-quiet" type="button">Cerrar sesión</button>
             </div>
             <details class="change-password">
-              <summary>Cambiar contraseña</summary>
+              <summary class="button button-quiet">Cambiar contraseña</summary>
               <form id="changePasswordForm" class="form-grid compact-form-grid">
                 <label class="wide">Contraseña actual<input id="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>
                 <label class="wide">Contraseña nueva <span>mín. 8</span><input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></label>
-                <button id="changePasswordBtn" class="button button-secondary wide" type="submit">Guardar contraseña</button>
+                <button id="changePasswordBtn" class="button button-accent wide" type="submit">Guardar contraseña</button>
               </form>
             </details>
           </div>
@@ -745,9 +745,9 @@
 
         <section id="settingsUsersView" class="settings-view settings-subview" data-settings-view="users" hidden aria-labelledby="settingsUsersTitle">
           <div class="settings-section surface">
-            <div class="settings-section-heading"><div><p class="eyebrow">Cuenta maestra</p><h3 id="settingsUsersTitle">Cuentas</h3></div><span id="adminUsersCount" class="count-badge"></span></div>
+            <div class="settings-section-heading"><div><p class="eyebrow">Administración</p><h3 id="settingsUsersTitle">Cuentas</h3></div><span id="adminUsersCount" class="count-badge"></span></div>
             <p class="muted">Quién usa la app y cuánto. Lo que entrena cada persona no se ve: es suyo.</p>
-            <ul id="adminUsersList" class="feedback-list"></ul>
+            <ul id="adminUsersList" class="admin-user-list"></ul>
           </div>
         </section>
 
@@ -776,6 +776,6 @@
 
     </main>
 
-    <script type="module" src="app.js?v=104"></script>
+    <script type="module" src="app.js?v=105"></script>
   </body>
 </html>

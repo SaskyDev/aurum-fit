@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from app.db import DB, get_db
-from app.security import current_user_id, hash_password, is_admin
+from app.security import admin_emails, current_user_id, hash_password, is_admin
 
 router = APIRouter(prefix="/api/admin", tags=["administración"])
 
@@ -34,6 +34,7 @@ class UserSummary(BaseModel):
     sessions: int
     routines: int
     last_upload: datetime | None
+    is_admin: bool  # la cuenta maestra; el resto son usuarios normales
 
 
 class TemporaryPassword(BaseModel):
@@ -58,7 +59,11 @@ def list_users(
             " (SELECT MAX(s.received_at) FROM sessions s WHERE s.user_id = u.id) AS last_upload"
             " FROM users u ORDER BY u.created_at DESC"
         )
-        return [UserSummary(**row) for row in cursor.fetchall()]
+        rows = cursor.fetchall()
+    admins = admin_emails()
+    # La cuenta maestra primero; después, las más nuevas.
+    users = [UserSummary(**row, is_admin=row["email"] in admins) for row in rows]
+    return sorted(users, key=lambda u: not u.is_admin)
 
 
 @router.put("/users/{user_id}/password")

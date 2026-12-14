@@ -138,12 +138,16 @@ def clear_failures(email: str) -> None:
     _failures.pop(email, None)
 
 
+def admin_emails() -> set[str]:
+    return {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+
 def is_admin(db: DB, user_id: str) -> bool:
     """La cuenta maestra: su email está en ADMIN_EMAILS del .env del servidor.
 
     Fuera del código a propósito: el repositorio es público.
     """
-    admins = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+    admins = admin_emails()
     with db.cursor() as cursor:
         cursor.execute("SELECT email FROM users WHERE id = %s", (user_id,))
         row = cursor.fetchone()

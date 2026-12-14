@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=104";
-import { BODY_FIGURES } from "./body-paths.js?v=104";
-import * as sync from "./sync.js?v=104";
+} from "./core.js?v=105";
+import { BODY_FIGURES } from "./body-paths.js?v=105";
+import * as sync from "./sync.js?v=105";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -4374,7 +4374,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=104", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=105", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5518,6 +5518,7 @@ function renderAccount() {
     ? "Sincronizando…"
     : syncMessage || (pending ? `${changesLabel(pending)} pendiente${pending === 1 ? "" : "s"} de subir.` : "Todo guardado en tu cuenta.");
   $("accountEmailLabel").textContent = account.email;
+  $("accountKind").textContent = account.isAdmin ? "Cuenta maestra" : "Tu cuenta";
   $("syncStatus").textContent = status;
   $("settingsSyncSummary").textContent = pending ? `${account.email} · ${pending} pendiente${pending === 1 ? "" : "s"}` : account.email;
   $("syncNowBtn").disabled = Boolean(syncRunning);
@@ -5733,8 +5734,48 @@ document.querySelector('[data-open-settings="feedback"]').addEventListener("clic
 
 // --- Cuentas (solo cuenta maestra) ---------------------------------------------
 const shortDate = (iso) => (iso
-  ? new Date(`${iso}Z`).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })
-  : "nunca");
+  ? new Date(`${iso}Z`).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit" })
+  : "Nunca");
+
+function adminStat(label, value) {
+  const stat = document.createElement("div");
+  const term = document.createElement("span");
+  term.textContent = label;
+  const data = document.createElement("strong");
+  data.textContent = value;
+  stat.append(term, data);
+  return stat;
+}
+
+// La provisional se enseña en grande y con botón de copiar: hay que pasarla a
+// mano y no puede haber dudas entre letras.
+function showTemporaryPassword(box, email, password) {
+  box.replaceChildren();
+  const label = document.createElement("span");
+  label.className = "eyebrow";
+  label.textContent = "Contraseña provisional";
+  const value = document.createElement("code");
+  value.textContent = password;
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "button button-accent";
+  copy.textContent = "Copiar";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(password);
+      copy.textContent = "Copiada";
+    } catch {
+      showNotice("No se pudo copiar. Selecciónala y cópiala a mano.", { error: true, area: "appNotice" });
+    }
+  });
+  const help = document.createElement("small");
+  help.textContent = `Pásasela a ${email} por privado. Al entrar, que la cambie en Ajustes > Cuenta y copia.`;
+  const row = document.createElement("div");
+  row.className = "temp-password-row";
+  row.append(value, copy);
+  box.append(label, row, help);
+  box.hidden = false;
+}
 
 async function renderAdminUsers() {
   const list = $("adminUsersList");
@@ -5746,48 +5787,59 @@ async function renderAdminUsers() {
     showNotice(error.message, { error: true, area: "appNotice" });
     return;
   }
-  $("adminUsersCount").textContent = `${users.length} ${users.length === 1 ? "cuenta" : "cuentas"}`;
+  const others = users.filter((user) => !user.is_admin).length;
+  $("adminUsersCount").textContent = `${others} ${others === 1 ? "usuario" : "usuarios"}`;
   for (const user of users) {
     const row = document.createElement("li");
-    row.className = "feedback-item";
+    row.className = `admin-user${user.is_admin ? " is-master" : ""}`;
+
+    const head = document.createElement("div");
+    head.className = "admin-user-head";
     const email = document.createElement("strong");
     email.textContent = user.email;
-    const meta = document.createElement("small");
-    meta.textContent = `Alta ${shortDate(user.created_at)} · ${user.sessions} sesiones · `
-      + `${user.routines} rutinas · última subida ${shortDate(user.last_upload)}`;
-    const reset = document.createElement("div");
-    reset.className = "admin-reset";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button button-quiet";
-    button.textContent = "Resetear contraseña";
-    const result = document.createElement("code");
-    result.hidden = true;
-    reset.append(button, result);
-    button.addEventListener("click", async () => {
-      const confirmed = await confirmDialog(
-        `Se creará una contraseña provisional para ${user.email} y se cerrará su sesión en todos sus móviles. `
-          + "Sus datos no se tocan. ¿Resetear?",
-        { title: "Resetear contraseña", confirmLabel: "Resetear" },
-      );
-      if (!confirmed) return;
-      button.disabled = true;
-      try {
-        const password = await sync.resetPassword(API_BASE, account, user.id);
-        result.textContent = password;
-        result.hidden = false;
-        await navigator.clipboard?.writeText(password).catch(() => {});
-        showNotice(
-          `Provisional de ${user.email}: ${password} (copiada). Pásasela y que la cambie al entrar.`,
-          { area: "appNotice" },
+    const badge = document.createElement("span");
+    badge.className = "status-badge";
+    badge.textContent = user.is_admin ? "Cuenta maestra" : "Usuario";
+    head.append(email, badge);
+
+    const stats = document.createElement("div");
+    stats.className = "admin-user-stats";
+    stats.append(
+      adminStat("Sesiones", String(user.sessions)),
+      adminStat("Rutinas", String(user.routines)),
+      adminStat("Última subida", shortDate(user.last_upload)),
+    );
+    const since = document.createElement("small");
+    since.textContent = `Alta el ${shortDate(user.created_at)}`;
+    row.append(head, stats, since);
+
+    // A la propia cuenta maestra no se le ofrece resetear: te echaría a ti.
+    if (!user.is_admin) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button button-secondary admin-user-reset";
+      button.textContent = "Resetear contraseña";
+      const temporary = document.createElement("div");
+      temporary.className = "temp-password";
+      temporary.hidden = true;
+      button.addEventListener("click", async () => {
+        const confirmed = await confirmDialog(
+          `Se creará una contraseña provisional para ${user.email} y se cerrará su sesión en todos sus móviles. `
+            + "Sus datos no se tocan. ¿Resetear?",
+          { title: "Resetear contraseña", confirmLabel: "Resetear" },
         );
-      } catch (error) {
-        showNotice(error.message, { error: true, area: "appNotice" });
-      } finally {
-        button.disabled = false;
-      }
-    });
-    row.append(email, meta, reset);
+        if (!confirmed) return;
+        button.disabled = true;
+        try {
+          showTemporaryPassword(temporary, user.email, await sync.resetPassword(API_BASE, account, user.id));
+        } catch (error) {
+          showNotice(error.message, { error: true, area: "appNotice" });
+        } finally {
+          button.disabled = false;
+        }
+      });
+      row.append(button, temporary);
+    }
     list.append(row);
   }
 }

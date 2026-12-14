@@ -205,7 +205,7 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
 | `POST /api/feedback` | Envía una sugerencia | No (si hay login, queda el autor) |
 | `GET /api/feedback` | Lista las sugerencias | Solo el administrador |
 | `PUT /api/feedback/{id}/done` | Marca una sugerencia como hecha | Solo el administrador |
-| `GET /api/admin/users` | Lista de cuentas con recuentos, sin entrenamientos | Solo el administrador |
+| `GET /api/admin/users` | Lista de cuentas con recuentos (la maestra, marcada y primera), sin entrenamientos | Solo el administrador |
 | `PUT /api/admin/users/{id}/password` | Genera una contraseña provisional y cierra sus sesiones | Solo el administrador |
 
 Con la API en marcha, la documentación interactiva está en `/docs`.
