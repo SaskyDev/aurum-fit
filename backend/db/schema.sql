@@ -102,6 +102,10 @@ CREATE TABLE sessions (
   ended_at         DATETIME(3)  NOT NULL,
   duration_seconds INT UNSIGNED NOT NULL,
   received_at      DATETIME(3)  NOT NULL,  -- cuándo llegó al servidor
+  -- SHA-256 del JSON recibido. Si la misma sesión llega otra vez, se compara
+  -- este hash: igual = "ya la tengo" (200); distinto = algo va mal (409) y se
+  -- conserva la primera, porque el historial es inmutable.
+  payload_hash     CHAR(64)     NOT NULL,
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   -- El historial se pide casi siempre como "las de este usuario, por fecha".
   INDEX idx_sessions_user_started (user_id, started_at)

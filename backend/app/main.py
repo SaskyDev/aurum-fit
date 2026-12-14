@@ -14,8 +14,11 @@ from pydantic import BaseModel, EmailStr, Field
 
 from app.db import DB, get_db, utcnow
 from app.security import create_token, current_user_id, hash_password, verify_password
+from app.sessions import router as sessions_router
 
 app = FastAPI(title="Aurum Fit API", version="0.1.0")
+# Cada recurso en su archivo; aquí solo se enchufan.
+app.include_router(sessions_router)
 
 
 # --- Formas de los datos que entran y salen (el "contrato") ------------------
