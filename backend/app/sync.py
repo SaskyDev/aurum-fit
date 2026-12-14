@@ -53,7 +53,7 @@ def _routine(db: DB, routine_id: str) -> dict | None:
 
 def _check_path(path_id: str, body_id: str) -> None:
     if path_id != body_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El ID de la URL y el del cuerpo no coinciden.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El ID de la URL y el del cuerpo no coinciden.")
 
 
 @router.put("/exercises/{exercise_id}")

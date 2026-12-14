@@ -32,6 +32,8 @@ DB_PORT=3306
 DB_NAME=aurum_fit
 DB_USER=aurum_api
 CORS_ORIGINS=https://saskydev.github.io
+# Emails que pueden leer las sugerencias, separados por comas.
+ADMIN_EMAILS=
 EOF
 fi
 set -a; source "$ENV_FILE"; set +a
@@ -51,6 +53,12 @@ if ! docker container inspect aurum-fit-db >/dev/null 2>&1; then
     aurum-fit-db >/dev/null
 fi
 until [[ $(docker inspect -f '{{.State.Health.Status}}' aurum-fit-db) == healthy ]]; do sleep 2; done
+
+# Cambios de esquema posteriores a la instalación (todos con IF NOT EXISTS,
+# así que repetirlos no hace nada).
+for migration in "$SRC"/db/migrations/*.sql; do
+  docker exec -i aurum-fit-db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE"' < "$migration"
+done
 
 # La API se recrea en cada despliegue (no guarda nada). Solo escucha en
 # 127.0.0.1: desde fuera se llega únicamente por Tailscale Funnel (HTTPS).

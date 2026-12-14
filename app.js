@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=100";
-import { BODY_FIGURES } from "./body-paths.js?v=100";
-import * as sync from "./sync.js?v=100";
+} from "./core.js?v=101";
+import { BODY_FIGURES } from "./body-paths.js?v=101";
+import * as sync from "./sync.js?v=101";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -266,7 +266,7 @@ darkModeMedia.addEventListener?.("change", () => {
 });
 
 function setSettingsView(view = "menu") {
-  settingsView = ["menu", "profile", "goals", "appearance", "workout", "data", "sync"].includes(view)
+  settingsView = ["menu", "profile", "goals", "appearance", "workout", "data", "sync", "feedback"].includes(view)
     ? view
     : "menu";
   document.querySelectorAll("[data-settings-view]").forEach((element) => {
@@ -282,6 +282,7 @@ function setSettingsView(view = "menu") {
     workout: "Entrenamiento",
     data: "Datos y copias",
     sync: "Cuenta y copia",
+    feedback: "Sugerencias",
   };
   $("settingsPageTitle").textContent = titles[settingsView] ?? "Ajustes";
   $("settingsSaveBtn").hidden = !["profile", "goals", "appearance", "workout"].includes(settingsView);
@@ -4365,7 +4366,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=100", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=101", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5624,6 +5625,69 @@ $("logoutBtn").addEventListener("click", async () => {
 });
 
 window.addEventListener("online", runSync);
+
+// --- Buzón de sugerencias -----------------------------------------------------
+const FEEDBACK_KINDS = { idea: "Idea", bug: "Fallo", other: "Otra" };
+
+async function renderFeedbackInbox() {
+  const items = account ? await sync.loadFeedback(API_BASE, account) : null;
+  $("feedbackInbox").hidden = !items;
+  if (!items) return;
+  const pending = items.filter((item) => !item.done).length;
+  $("feedbackInboxCount").textContent = `${pending} sin revisar`;
+  const list = $("feedbackList");
+  list.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement("li");
+    empty.className = "muted";
+    empty.textContent = "Todavía no ha llegado ninguna.";
+    list.append(empty);
+  }
+  for (const item of items) {
+    const row = document.createElement("li");
+    row.className = "feedback-item";
+    row.classList.toggle("is-done", item.done);
+    const meta = document.createElement("small");
+    const date = new Date(`${item.created_at}Z`).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
+    meta.textContent = `${FEEDBACK_KINDS[item.kind] ?? item.kind} · ${item.email ?? "Sin cuenta"} · ${date}`;
+    const text = document.createElement("p");
+    // Como texto plano: el mensaje lo escribe cualquiera (ver sync.test.js).
+    text.textContent = item.message;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "button button-quiet";
+    toggle.textContent = item.done ? "Reabrir" : "Hecho";
+    toggle.addEventListener("click", async () => {
+      await sync.toggleFeedbackDone(API_BASE, account, item.id);
+      renderFeedbackInbox();
+    });
+    row.append(meta, text, toggle);
+    list.append(row);
+  }
+}
+
+$("feedbackForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = $("feedbackMessage").value.trim();
+  if (message.length < 3) {
+    showNotice("Escribe un poco más antes de enviar.", { error: true, area: "appNotice" });
+    return;
+  }
+  $("feedbackSendBtn").disabled = true;
+  try {
+    await sync.sendFeedback(API_BASE, account, $("feedbackKind").value, message);
+    $("feedbackMessage").value = "";
+    showNotice("¡Gracias! Sugerencia enviada.", { area: "appNotice" });
+    renderFeedbackInbox();
+  } catch (error) {
+    // El texto se queda en el cuadro para poder reenviarlo.
+    showNotice(error.message, { error: true, area: "appNotice" });
+  } finally {
+    $("feedbackSendBtn").disabled = false;
+  }
+});
+
+document.querySelector('[data-open-settings="feedback"]').addEventListener("click", renderFeedbackInbox);
 
 render();
 loadCatalog();

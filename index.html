@@ -21,10 +21,10 @@
         } catch {}
       })();
     </script>
-    <link rel="manifest" href="manifest.json?v=100" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg?v=100" />
-    <link rel="apple-touch-icon" href="icon.svg?v=100" />
-    <link rel="stylesheet" href="styles.css?v=100" />
+    <link rel="manifest" href="manifest.json?v=101" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg?v=101" />
+    <link rel="apple-touch-icon" href="icon.svg?v=101" />
+    <link rel="stylesheet" href="styles.css?v=101" />
   </head>
   <body>
     <main>
@@ -594,6 +594,11 @@
               <span><strong>Entrenamiento</strong><small id="settingsWorkoutSummary">RIR · 60 s</small></span>
               <span class="settings-row-chevron" aria-hidden="true">›</span>
             </button>
+            <button class="settings-row" type="button" data-open-settings="feedback">
+              <span class="settings-row-icon settings-icon-goals"><svg class="ui-icon" aria-hidden="true"><use href="assets/icons.svg#chart"></use></svg></span>
+              <span><strong>Sugerencias</strong><small id="settingsFeedbackSummary">Qué cambiarías o mejorarías</small></span>
+              <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </button>
             <button class="settings-row" type="button" data-open-settings="data">
               <span class="settings-row-icon settings-icon-data"><svg class="ui-icon" aria-hidden="true"><use href="assets/icons.svg#copy"></use></svg></span>
               <span><strong>Datos y copias</strong><small>Exportar o importar copia local</small></span>
@@ -707,6 +712,24 @@
           </div>
         </section>
 
+        <section id="settingsFeedbackView" class="settings-view settings-subview" data-settings-view="feedback" hidden aria-labelledby="settingsFeedbackTitle">
+          <form id="feedbackForm" class="settings-section surface" novalidate>
+            <div class="settings-section-heading"><div><p class="eyebrow">Sugerencias</p><h3 id="settingsFeedbackTitle">¿Qué cambiarías?</h3></div></div>
+            <p class="muted">Ideas, cosas que fallan o que molestan. Lo lee solo quien hace la app. Si has entrado con tu cuenta, sabrá que es tuyo.</p>
+            <div class="form-grid compact-form-grid">
+              <label class="wide">Tipo<select id="feedbackKind"><option value="idea">Idea o mejora</option><option value="bug">Algo falla</option><option value="other">Otra cosa</option></select></label>
+              <label class="wide">Mensaje <span>máx. 1000</span><textarea id="feedbackMessage" rows="5" minlength="3" maxlength="1000" placeholder="Me gustaría que..." required></textarea></label>
+            </div>
+            <div class="settings-data-actions">
+              <button id="feedbackSendBtn" class="button button-accent" type="submit">Enviar</button>
+            </div>
+          </form>
+          <section id="feedbackInbox" class="settings-section surface" hidden aria-labelledby="feedbackInboxTitle">
+            <div class="settings-section-heading"><div><p class="eyebrow">Solo tú lo ves</p><h3 id="feedbackInboxTitle">Sugerencias recibidas</h3></div><span id="feedbackInboxCount" class="count-badge"></span></div>
+            <ul id="feedbackList" class="feedback-list"></ul>
+          </section>
+        </section>
+
         <section id="settingsDataView" class="settings-view settings-subview" data-settings-view="data" hidden>
           <div class="settings-data surface">
             <div><p class="eyebrow">Tus datos</p><h3>Copias de seguridad</h3><p class="muted">Exporta o recupera tus datos locales cuando lo necesites.</p></div>
@@ -732,6 +755,6 @@
 
     </main>
 
-    <script type="module" src="app.js?v=100"></script>
+    <script type="module" src="app.js?v=101"></script>
   </body>
 </html>

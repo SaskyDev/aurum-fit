@@ -5386,3 +5386,11 @@ th {
   .workout-sheet-overlay { background: rgba(0, 0, 0, .78); }
   .compact-rest-bar { background: var(--surface); }
 }
+
+/* Buzón de sugerencias (solo lo ve el administrador). */
+.feedback-list { display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.feedback-item { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-inset); }
+.feedback-item p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback-item small { color: var(--ink-soft); }
+.feedback-item .button { justify-self: start; }
+.feedback-item.is-done { opacity: 0.55; }

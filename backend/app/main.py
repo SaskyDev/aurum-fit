@@ -25,6 +25,7 @@ from app.security import (
     revoke_token,
     verify_password,
 )
+from app.feedback import router as feedback_router
 from app.sessions import router as sessions_router
 from app.sync import router as sync_router
 
@@ -32,6 +33,7 @@ app = FastAPI(title="Aurum Fit API", version="0.1.0")
 # Cada recurso en su archivo; aquí solo se enchufan.
 app.include_router(sessions_router)
 app.include_router(sync_router)
+app.include_router(feedback_router)
 
 # CORS: la app se sirve desde otra dirección (GitHub Pages, o localhost en
 # desarrollo) y el navegador solo deja que hable con la API si la API dice

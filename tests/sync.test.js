@@ -174,3 +174,14 @@ test("un token caducado avisa para volver a entrar", async () => {
     AuthError,
   );
 });
+
+test("el buzón pinta los mensajes como texto, nunca como HTML", async () => {
+  // Cualquiera puede escribir una sugerencia y solo el administrador las lee:
+  // si se pintaran con innerHTML, un mensaje con <script> o <img onerror>
+  // ejecutaría código en la sesión del administrador.
+  const fs = await import("node:fs");
+  const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const inbox = app.slice(app.indexOf("async function renderFeedbackInbox"), app.indexOf('$("feedbackForm")'));
+  assert.match(inbox, /text\.textContent = item\.message/);
+  assert.doesNotMatch(inbox, /innerHTML|insertAdjacentHTML/);
+});

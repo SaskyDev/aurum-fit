@@ -136,7 +136,7 @@ def put_session(
     db: Annotated[DB, Depends(get_db)],
 ) -> dict[str, str]:
     if session.id != session_id:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El ID de la URL y el de la sesión no coinciden.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "El ID de la URL y el de la sesión no coinciden.")
     digest = payload_hash(session)
 
     with db.cursor() as cursor:

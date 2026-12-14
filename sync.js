@@ -153,7 +153,11 @@ function apiMessage(result, fallback) {
   const detail = result.data?.detail;
   if (typeof detail === "string") return detail;
   // 422 de FastAPI: lista de errores por campo.
-  if (Array.isArray(detail) && detail[0]?.msg) return "Revisa el email y la contraseña (mínimo 8 caracteres).";
+  if (Array.isArray(detail) && detail[0]?.msg) {
+    return detail[0].loc?.includes("message")
+      ? "Escribe entre 3 y 1000 caracteres."
+      : "Revisa el email y la contraseña (mínimo 8 caracteres).";
+  }
   return fallback;
 }
 
@@ -234,4 +238,37 @@ export async function syncOnce({ base, account, storage, getState, applyRemote, 
   report.downloaded = added.sessions + added.routines + added.exercises;
   report.pending = countPending(getState(), marks);
   return report;
+}
+
+// --- Buzón de sugerencias --------------------------------------------------
+// Sin cola: si no hay conexión se avisa y la persona lo envía después. Una
+// sugerencia no es un dato de entrenamiento que se pueda perder.
+
+export async function sendFeedback(base, account, kind, message, { fetchImpl } = {}) {
+  let result;
+  try {
+    result = await request(base, "/api/feedback", {
+      method: "POST",
+      token: account?.token,
+      body: { kind, message },
+      fetchImpl,
+    });
+  } catch {
+    throw new Error("Sin conexión. Guárdalo y envíalo cuando tengas cobertura.");
+  }
+  if (result.status >= 300) throw new Error(apiMessage(result, "No se pudo enviar. Prueba más tarde."));
+}
+
+// null = esta cuenta no es la del administrador (o no hay conexión).
+export async function loadFeedback(base, account, { fetchImpl } = {}) {
+  try {
+    const result = await request(base, "/api/feedback", { token: account.token, fetchImpl });
+    return result.status === 200 ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function toggleFeedbackDone(base, account, id, { fetchImpl } = {}) {
+  await request(base, `/api/feedback/${id}/done`, { method: "PUT", token: account.token, fetchImpl });
 }
