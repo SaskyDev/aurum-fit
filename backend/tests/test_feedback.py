@@ -67,3 +67,10 @@ def test_el_freno_corta_los_envios_masivos(monkeypatch):
     finally:
         feedback._recent.clear()
         cleanup("MARCA2")
+
+
+def test_me_dice_quien_es_la_cuenta_maestra(make_account, monkeypatch):
+    admin, user = make_account(), make_account()
+    monkeypatch.setenv("ADMIN_EMAILS", email_of(admin).upper())  # da igual mayúsculas
+    assert client.get("/api/me", headers=admin).json()["is_admin"] is True
+    assert client.get("/api/me", headers=user).json()["is_admin"] is False

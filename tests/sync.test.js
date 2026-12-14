@@ -185,3 +185,15 @@ test("el buzón pinta los mensajes como texto, nunca como HTML", async () => {
   assert.match(inbox, /text\.textContent = item\.message/);
   assert.doesNotMatch(inbox, /innerHTML|insertAdjacentHTML/);
 });
+
+test("cargar la demo es solo de la cuenta maestra", async () => {
+  // La tarjeta empieza oculta en el HTML y solo se enseña a la cuenta maestra
+  // (o a quien ya tiene la demo cargada, para que pueda quitarla).
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(html, /id="demoDataCard"[^>]*hidden/);
+  assert.match(app, /\$\("demoDataCard"\)\.hidden = !account\?\.isAdmin && !demoActive;/);
+  assert.match(app, /\$\("loadDemoDataBtn"\)\.hidden = !account\?\.isAdmin;/);
+  assert.match(app, /addEventListener\("click", async \(\) => \{\n  if \(!account\?\.isAdmin\) return;/);
+});

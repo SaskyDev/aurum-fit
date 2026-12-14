@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=101";
-import { BODY_FIGURES } from "./body-paths.js?v=101";
-import * as sync from "./sync.js?v=101";
+} from "./core.js?v=102";
+import { BODY_FIGURES } from "./body-paths.js?v=102";
+import * as sync from "./sync.js?v=102";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -1868,6 +1868,11 @@ function renderSettings() {
     + `${preferences.autoRestTimer === false ? "" : " · timer automático"}`;
   const demoSessions = state.training.sessions.filter((session) => session.isDemo).length;
   const demoDays = Object.values(state.legacy.days).filter((day) => day?.isDemo).length;
+  // La demo es una herramienta de revisión de la cuenta maestra. Quien ya la
+  // tenga cargada sigue viendo la tarjeta, pero solo para poder quitarla.
+  const demoActive = Boolean(demoSessions || demoDays);
+  $("demoDataCard").hidden = !account?.isAdmin && !demoActive;
+  $("loadDemoDataBtn").hidden = !account?.isAdmin;
   $("demoDataSummary").textContent = demoSessions || demoDays
     ? `Demo activa: ${demoDays.toLocaleString("es-ES")} días y ${demoSessions.toLocaleString("es-ES")} entrenamientos ficticios.`
     : "Carga una historia ficticia para revisar Diario, progreso, rutinas y nutrición sin esperar semanas.";
@@ -4366,7 +4371,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=101", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=102", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5425,6 +5430,7 @@ $("exportBtn").addEventListener("click", () => {
 $("importBtn").addEventListener("click", () => $("importFile").click());
 
 $("loadDemoDataBtn").addEventListener("click", async () => {
+  if (!account?.isAdmin) return;
   const confirmed = await confirmDialog(
     "Se añadirán rutinas, entrenamientos, días y comidas ficticias de los últimos 2 meses. "
     + "Tus datos reales se conservan y podrás quitar la demo después. ¿Cargar demo?",
@@ -5528,7 +5534,7 @@ function signOutLocally(message) {
   account = null;
   sync.saveAccount(localStorage, null);
   syncMessage = message;
-  renderAccount();
+  renderSettings(); // también vuelve a esconder lo de la cuenta maestra
 }
 
 async function runSync() {
@@ -5588,7 +5594,9 @@ $("accountForm").addEventListener("submit", async (event) => {
   buttons.forEach((button) => { button.disabled = true; });
   try {
     account = await sync.authenticate(API_BASE, mode, email, password);
+    account.isAdmin = (await sync.fetchIsAdmin(API_BASE, account)) ?? false;
     sync.saveAccount(localStorage, account);
+    renderSettings();
     $("accountPassword").value = "";
     syncMessage = "";
     showNotice(
@@ -5625,6 +5633,17 @@ $("logoutBtn").addEventListener("click", async () => {
 });
 
 window.addEventListener("online", runSync);
+
+// Al abrir, se vuelve a preguntar si la cuenta es la maestra (por si cambió en
+// el servidor). Sin conexión se queda lo que había guardado.
+if (account) {
+  sync.fetchIsAdmin(API_BASE, account).then((isAdmin) => {
+    if (isAdmin === null || !account || isAdmin === account.isAdmin) return;
+    account.isAdmin = isAdmin;
+    sync.saveAccount(localStorage, account);
+    renderSettings();
+  });
+}
 
 // --- Buzón de sugerencias -----------------------------------------------------
 const FEEDBACK_KINDS = { idea: "Idea", bug: "Fallo", other: "Otra" };

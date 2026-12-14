@@ -22,6 +22,9 @@ no el sitio donde "vive" el dato.
 
 Además he añadido un buzón de sugerencias en Ajustes: cualquiera puede escribir
 lo que cambiaría o lo que falla, y solo el administrador puede leer la lista.
+La cuenta del administrador es la cuenta maestra: además de leer el buzón, es
+la única que puede cargar los datos de demostración, que sirven para revisar la
+app con dos meses de historial ficticio.
 
 ## Cómo está montado
 
@@ -184,7 +187,7 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
 | `POST /api/auth/register` | Crea la cuenta y deja la sesión iniciada | No |
 | `POST /api/auth/login` | Inicia sesión y devuelve un token | No |
 | `POST /api/auth/logout` | Anula el token | Sí |
-| `GET /api/me` | Los datos de tu cuenta | Sí |
+| `GET /api/me` | Los datos de tu cuenta y si es la cuenta maestra | Sí |
 | `PUT /api/sessions/{id}` | Sube una sesión terminada | Sí |
 | `GET /api/sessions` | Lista tus sesiones | Sí |
 | `PUT /api/routines/{id}` | Sube una rutina | Sí |

@@ -1,6 +1,5 @@
 """Buzón de sugerencias: cualquiera escribe, solo el administrador lee."""
 
-import os
 import time
 from collections import deque
 from datetime import datetime
@@ -10,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.db import DB, get_db, utcnow
-from app.security import current_user_id
+from app.security import current_user_id, is_admin
 
 router = APIRouter(prefix="/api/feedback", tags=["sugerencias"])
 
@@ -53,13 +52,7 @@ def _require_admin(
     user_id: Annotated[str, Depends(current_user_id)],
     db: Annotated[DB, Depends(get_db)],
 ) -> str:
-    # Los emails de administrador viven en el .env del servidor, no en el
-    # código: el repositorio es público.
-    admins = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
-    with db.cursor() as cursor:
-        cursor.execute("SELECT email FROM users WHERE id = %s", (user_id,))
-        row = cursor.fetchone()
-    if not row or row["email"] not in admins:
+    if not is_admin(db, user_id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo el administrador puede ver las sugerencias.")
     return user_id
 

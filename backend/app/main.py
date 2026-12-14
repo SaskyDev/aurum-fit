@@ -20,6 +20,7 @@ from app.security import (
     create_token,
     current_user_id,
     hash_password,
+    is_admin,
     login_blocked,
     record_failure,
     revoke_token,
@@ -67,6 +68,10 @@ class TokenOut(BaseModel):
 class MeOut(BaseModel):
     id: str
     email: str
+    # La app lo usa para enseñar herramientas solo de la cuenta maestra (la
+    # demo). Las rutas de administración lo comprueban por su cuenta: esto es
+    # solo para la pantalla, no una barrera de seguridad.
+    is_admin: bool
 
 
 # --- Rutas --------------------------------------------------------------------
@@ -127,7 +132,7 @@ def me(
     el ID sale del token, así que es imposible pedir la cuenta de otro."""
     with db.cursor() as cursor:
         cursor.execute("SELECT id, email FROM users WHERE id = %s", (user_id,))
-        return MeOut(**cursor.fetchone())
+        return MeOut(**cursor.fetchone(), is_admin=is_admin(db, user_id))
 
 
 @app.post("/api/auth/logout", status_code=status.HTTP_204_NO_CONTENT)

@@ -176,6 +176,17 @@ export async function authenticate(base, mode, email, password, { fetchImpl } = 
   return { token: result.data.token, userId: result.data.user_id, email: email.trim().toLowerCase() };
 }
 
+// Si la cuenta es la maestra (la del administrador). Sin conexión, null: la
+// app se queda con lo último que supo.
+export async function fetchIsAdmin(base, account, { fetchImpl } = {}) {
+  try {
+    const result = await request(base, "/api/me", { token: account.token, fetchImpl });
+    return result.status === 200 ? Boolean(result.data?.is_admin) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function logout(base, account, { fetchImpl } = {}) {
   // Si no hay conexión, el token se olvida igual en el móvil; en el servidor
   // caduca solo.
