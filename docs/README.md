@@ -9,6 +9,7 @@ sabes en cuál escribir, probablemente el incremento no está cerrado.
 |---|---|---|
 | `MODELO_LOCAL_V2.md` | La estructura de los datos y las reglas que nunca se rompen: rutina mutable, sesión histórica, serie como unidad mínima | Al cambiar la forma del estado o añadir una regla de integridad |
 | `MAPA_MUSCULAR.md` | El mapa muscular entero: vocabulario de 21 regiones, reparto directo/secundario, la figura y su licencia, color y accesibilidad | Al tocar el mapa, su vocabulario o su figura |
+| `BACKEND.md` | Cuentas, servidor y sincronización: arquitectura, modelo de datos, reglas de sincronización, seguridad, despliegue y pruebas | Al tocar el backend, la sincronización o el despliegue |
 | `IMPORTACION_CATALOGO.md` | De dónde sale el catálogo de 1.317 ejercicios y qué se hizo con él | Al reimportar o ampliar el catálogo |
 
 ## Cómo se ve y por qué

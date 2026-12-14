@@ -6,8 +6,9 @@ alimentación y consultar el progreso con contexto.
 ## Estado
 
 Prototipo en evolución. El incremento actual consolida Diario, Entrenamiento y
-Nutrición sobre un modelo local versionado. En desarrollo: backend con cuentas
-(Python + FastAPI + MariaDB) en `backend/`, para sincronizar y guardar copia.
+Nutrición sobre un modelo local versionado. Desde diciembre de 2026, cuentas
+opcionales (Python + FastAPI + MariaDB, en `backend/`) que guardan una copia del
+entrenamiento y permiten recuperarlo en otro móvil; ver `docs/BACKEND.md`.
 
 ## Funciones
 
