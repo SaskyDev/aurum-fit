@@ -24,7 +24,8 @@ Además he añadido un buzón de sugerencias en Ajustes: cualquiera puede escrib
 lo que cambiaría o lo que falla, y solo el administrador puede leer la lista.
 La cuenta del administrador es la cuenta maestra. Puede leer el buzón, cargar
 los datos de demostración (dos meses de historial ficticio para revisar la app),
-ver la lista de cuentas y resetear la contraseña de alguien que la ha olvidado:
+ver la lista de cuentas, borrar una cuenta si hay algún problema con esa persona
+y resetear la contraseña de alguien que la ha olvidado:
 el servidor genera una provisional, se la paso y la persona la cambia al entrar.
 Lo que no puede es ver lo que entrena cada persona: de cada cuenta solo ve el
 email, la fecha de alta, cuántas sesiones y rutinas tiene y cuándo subió algo
@@ -207,6 +208,7 @@ de cada cambio. La demo y el entrenamiento en curso nunca salen del móvil.
 | `PUT /api/feedback/{id}/done` | Marca una sugerencia como hecha | Solo el administrador |
 | `GET /api/admin/users` | Lista de cuentas con recuentos (la maestra, marcada y primera), sin entrenamientos | Solo el administrador |
 | `PUT /api/admin/users/{id}/password` | Genera una contraseña provisional y cierra sus sesiones | Solo el administrador |
+| `DELETE /api/admin/users/{id}` | Borra una cuenta y todo lo suyo del servidor (no la maestra) | Solo el administrador |
 
 Con la API en marcha, la documentación interactiva está en `/docs`.
 
@@ -235,7 +237,7 @@ sesiones y las 689 series de la prueba.
 
 ## Cómo se ha probado
 
-- **35 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
+- **36 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
   real en Docker, no contra una simulación. Cubren el registro y el login, la
   subida sin duplicados, los conflictos, la validación de datos, que una sesión
   rota no deje nada a medias, la restauración exacta, el buzón, la cuenta maestra y,

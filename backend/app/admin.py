@@ -84,3 +84,22 @@ def reset_password(
         cursor.execute("DELETE FROM auth_tokens WHERE user_id = %s", (user_id,))
     db.commit()
     return TemporaryPassword(password=password)
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(
+    user_id: str,
+    admin_id: Annotated[str, Depends(require_admin)],
+    db: Annotated[DB, Depends(get_db)],
+) -> None:
+    """Borra una cuenta y todo lo suyo del servidor (por si hay un problema con
+    alguien). Las claves foráneas en cascada se llevan sesiones, series,
+    rutinas, ejercicios y tokens; sus sugerencias se quedan, sin autor.
+    Lo que tenga en su móvil no se toca: eso es suyo."""
+    if user_id == admin_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "La cuenta maestra no se puede borrar desde aquí.")
+    with db.cursor() as cursor:
+        cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        if cursor.rowcount == 0:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa cuenta no existe.")
+    db.commit()

@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=105";
-import { BODY_FIGURES } from "./body-paths.js?v=105";
-import * as sync from "./sync.js?v=105";
+} from "./core.js?v=106";
+import { BODY_FIGURES } from "./body-paths.js?v=106";
+import * as sync from "./sync.js?v=106";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -4374,7 +4374,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=105", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=106", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");
@@ -5838,7 +5838,30 @@ async function renderAdminUsers() {
           button.disabled = false;
         }
       });
-      row.append(button, temporary);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "button button-danger admin-user-reset";
+      remove.textContent = "Borrar cuenta";
+      remove.addEventListener("click", async () => {
+        const confirmed = await confirmDialog(
+          `Se borrará la cuenta ${user.email} y todo lo que tiene en el servidor: `
+            + `${user.sessions} ${user.sessions === 1 ? "sesión" : "sesiones"} y `
+            + `${user.routines} ${user.routines === 1 ? "rutina" : "rutinas"}. No se puede deshacer. `
+            + "Lo que tenga en su móvil no se toca. ¿Borrar?",
+          { title: "Borrar cuenta", confirmLabel: "Borrar cuenta", danger: true },
+        );
+        if (!confirmed) return;
+        remove.disabled = true;
+        try {
+          await sync.deleteUser(API_BASE, account, user.id);
+          showNotice(`Cuenta ${user.email} borrada.`, { area: "appNotice" });
+          await renderAdminUsers();
+        } catch (error) {
+          remove.disabled = false;
+          showNotice(error.message, { error: true, area: "appNotice" });
+        }
+      });
+      row.append(button, temporary, remove);
     }
     list.append(row);
   }

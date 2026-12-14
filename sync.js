@@ -303,6 +303,15 @@ export async function resetPassword(base, account, userId, { fetchImpl } = {}) {
   return result.data.password;
 }
 
+export async function deleteUser(base, account, userId, { fetchImpl } = {}) {
+  const result = await request(base, `/api/admin/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    token: account.token,
+    fetchImpl,
+  });
+  if (result.status !== 204) throw new Error(apiMessage(result, "No se pudo borrar la cuenta."));
+}
+
 export async function changePassword(base, account, currentPassword, newPassword, { fetchImpl } = {}) {
   const result = await request(base, "/api/auth/password", {
     method: "PUT",

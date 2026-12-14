@@ -76,3 +76,24 @@ def test_cada_uno_cambia_su_contrasena_con_la_actual(make_account):
     assert client.get("/api/me", headers=other).status_code == 401  # el otro, fuera
     assert client.post("/api/auth/login", json={"email": info["email"], "password": "contraseña-larga"}).status_code == 401
     assert client.post("/api/auth/login", json={"email": info["email"], "password": "otra-clave-123"}).status_code == 200
+
+
+def test_la_maestra_borra_una_cuenta_y_todo_lo_suyo(make_account, monkeypatch):
+    admin, user, other = make_account(), make_account(), make_account()
+    monkeypatch.setenv("ADMIN_EMAILS", me(admin)["email"])
+    info = me(user)
+    put(strength_session(), user)
+    put(strength_session(), other)
+
+    # Una cuenta normal no puede borrar a nadie, y la maestra no se borra a sí misma.
+    assert client.delete(f"/api/admin/users/{me(other)['id']}", headers=user).status_code == 403
+    assert client.delete(f"/api/admin/users/{me(admin)['id']}", headers=admin).status_code == 400
+
+    assert client.delete(f"/api/admin/users/{info['id']}", headers=admin).status_code == 204
+    assert client.get("/api/me", headers=user).status_code == 401  # fuera
+    assert client.post("/api/auth/login", json={"email": info["email"], "password": "contraseña-larga"}).status_code == 401
+    emails = [r["email"] for r in client.get("/api/admin/users", headers=admin).json()]
+    assert info["email"] not in emails
+    # Las sesiones de las demás cuentas siguen ahí.
+    assert len(client.get("/api/sessions", headers=other).json()) == 1
+    assert client.delete(f"/api/admin/users/{info['id']}", headers=admin).status_code == 404
