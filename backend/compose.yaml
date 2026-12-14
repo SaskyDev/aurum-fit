@@ -1,0 +1,28 @@
+# Entorno de desarrollo del backend: solo MariaDB.
+# FastAPI corre directamente en el Mac (con uv) mientras se programa, porque
+# así cada cambio se ve al instante. En el servidor irá todo en Docker.
+services:
+  db:
+    # MariaDB 11.8 (LTS) con el esquema dentro: ver db/Dockerfile.
+    build: ./db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: aurum_fit
+      MARIADB_USER: aurum_api
+      # Las contraseñas salen de backend/.env, que NUNCA se sube a git.
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en backend/.env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Falta DB_ROOT_PASSWORD en backend/.env}
+    ports:
+      # 127.0.0.1: solo accesible desde este Mac, no desde el resto de la red.
+      - "127.0.0.1:3306:3306"
+    volumes:
+      # Los datos sobreviven aunque se borre el contenedor.
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:
