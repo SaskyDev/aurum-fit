@@ -87,7 +87,7 @@ def test_la_descarga_devuelve_lo_mismo_que_se_subio(make_account):
 def test_la_descarga_no_mezcla_cuentas(make_account):
     a, b = make_account(), make_account()
     put(strength_session(), a)
-    assert client.get("/api/sync", headers=b).json() == {"exercises": [], "routines": [], "sessions": []}
+    assert client.get("/api/sync", headers=b).json() == {"exercises": [], "routines": [], "sessions": [], "deletedRoutines": []}
     assert client.get("/api/sync").status_code == 401
 
 
@@ -135,3 +135,22 @@ def test_una_app_vieja_que_archiva_en_realidad_borra(make_account):
     archived = {**body, "status": "archived", "updatedAt": "2026-12-02T10:00:00.000Z"}
     assert client.put(f"/api/routines/{body['id']}", json=archived, headers=mine).json() == {"status": "deleted"}
     assert client.get("/api/sync", headers=mine).json()["routines"] == []
+
+
+def test_un_borrado_llega_a_los_otros_moviles_y_no_se_resucita(make_account):
+    phone_a = make_account()
+    info = client.get("/api/me", headers=phone_a).json()
+    phone_b = {"Authorization": "Bearer " + client.post(
+        "/api/auth/login", json={"email": info["email"], "password": "contraseña-larga"}
+    ).json()["token"]}
+    body = {"id": f"routine-{uuid.uuid4()}", "name": "Pierna", "days": [],
+            "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"}
+    client.put(f"/api/routines/{body['id']}", json=body, headers=phone_a)
+
+    client.delete(f"/api/routines/{body['id']}", headers=phone_a)
+    # El otro móvil se entera al descargar...
+    assert client.get("/api/sync", headers=phone_b).json()["deletedRoutines"] == [body["id"]]
+    # ...y si la vuelve a subir (aunque la haya tocado), no resucita.
+    newer = {**body, "name": "Pierna editada", "updatedAt": "2026-12-05T10:00:00.000Z"}
+    assert client.put(f"/api/routines/{body['id']}", json=newer, headers=phone_b).json() == {"status": "deleted"}
+    assert client.get("/api/sync", headers=phone_b).json()["routines"] == []

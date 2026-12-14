@@ -14,7 +14,7 @@ import pymysql
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import Field
 
-from app.db import DB, get_db
+from app.db import DB, get_db, utcnow
 from app.models import AppModel, payload_json, to_utc
 from app.security import current_user_id
 
@@ -98,6 +98,10 @@ def put_routine(
     existing = _routine(db, routine_id)
     if existing and existing["user_id"] != user_id:
         raise HTTPException(status.HTTP_409_CONFLICT, CONFLICT)
+    if _routine_deleted(db, routine_id, user_id):
+        # Otro móvil de la cuenta la borró: el borrado gana. El móvil que la
+        # sube la quitará al descargar.
+        return {"status": "deleted"}
     if routine.status == "archived":
         # Una versión vieja de la app aún archiva al eliminar: se trata como
         # lo que es, un borrado.
@@ -140,7 +144,21 @@ def put_routine(
 def _delete_routine(db: DB, routine_id: str, user_id: str) -> None:
     with db.cursor() as cursor:
         cursor.execute("DELETE FROM routines WHERE id = %s AND user_id = %s", (routine_id, user_id))
+        # La lápida avisa a los otros móviles de la cuenta en su próxima descarga.
+        cursor.execute(
+            "INSERT INTO deleted_routines (user_id, routine_id, deleted_at) VALUES (%s, %s, %s)"
+            " ON DUPLICATE KEY UPDATE deleted_at = VALUES(deleted_at)",
+            (user_id, routine_id, utcnow()),
+        )
     db.commit()
+
+
+def _routine_deleted(db: DB, routine_id: str, user_id: str) -> bool:
+    with db.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM deleted_routines WHERE user_id = %s AND routine_id = %s", (user_id, routine_id)
+        )
+        return cursor.fetchone() is not None
 
 
 @router.delete("/routines/{routine_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -159,7 +177,7 @@ def delete_routine(
 def download_all(
     user_id: Annotated[str, Depends(current_user_id)],
     db: Annotated[DB, Depends(get_db)],
-) -> dict[str, list[dict[str, Any]]]:
+) -> dict[str, list[Any]]:
     """Todo lo de la cuenta, tal como lo mandó el móvil, para restaurarlo.
 
     ponytail: devuelve el historial entero en cada llamada. Con unos pocos
@@ -174,4 +192,6 @@ def download_all(
         ):
             cursor.execute(sql, (user_id,))
             result[key] = [json.loads(row["payload"]) for row in cursor.fetchall()]
+        cursor.execute("SELECT routine_id FROM deleted_routines WHERE user_id = %s", (user_id,))
+        result["deletedRoutines"] = [row["routine_id"] for row in cursor.fetchall()]
     return result

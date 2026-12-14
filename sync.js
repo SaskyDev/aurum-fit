@@ -99,8 +99,8 @@ export function countPending(state, marks) {
 
 const newer = (a, b) => new Date(a).getTime() > new Date(b).getTime();
 
-// Mete en el estado lo que hay en el servidor y falta aquí. Nunca borra ni
-// sobrescribe una sesión local (el historial es inmutable); de una rutina gana
+// Mete en el estado lo que hay en el servidor y falta aquí, y quita las
+// rutinas que otro móvil borró. Nunca borra ni sobrescribe una sesión local (el historial es inmutable); de una rutina gana
 // la versión más reciente; de un ejercicio, el móvil.
 export function mergeRemote(state, remote, marks) {
   const training = state.training;
@@ -113,6 +113,17 @@ export function mergeRemote(state, remote, marks) {
       added.exercises += 1;
       marks.exercises[exercise.id] = JSON.stringify(exercise);
     }
+  }
+
+  // Rutinas que otro móvil de la cuenta ha borrado: se borran aquí también.
+  for (const id of remote.deletedRoutines ?? []) {
+    const index = training.routines.findIndex((item) => item.id === id && !item.isDemo);
+    if (index !== -1) {
+      training.routines.splice(index, 1);
+      if (training.undo?.routineId === id) training.undo = null;
+      added.routines += 1;
+    }
+    delete marks.routines[id];
   }
 
   for (const routine of remote.routines ?? []) {
@@ -234,6 +245,8 @@ export async function syncOnce({ base, account, storage, getState, applyRemote, 
     // "stale": el servidor tiene una versión más nueva. No se marca: la
     // descarga de abajo la trae y la mete en el móvil.
     if (result.data?.status === "stale") continue;
+    // "deleted": otro móvil la borró. La descarga de abajo la quita de aquí.
+    if (result.data?.status === "deleted") continue;
     marks.routines[routine.id] = routine.updatedAt;
     report[result.status < 300 ? "uploaded" : "rejected"] += 1;
   }

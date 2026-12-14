@@ -54,9 +54,9 @@ import {
   skipPlannedSet,
   guidedExerciseDeviation,
   validateLabelPhotoFile,
-} from "./core.js?v=109";
-import { BODY_FIGURES } from "./body-paths.js?v=109";
-import * as sync from "./sync.js?v=109";
+} from "./core.js?v=110";
+import { BODY_FIGURES } from "./body-paths.js?v=110";
+import * as sync from "./sync.js?v=110";
 
 const defaultTargets = { calories: 2200, protein: 170, steps: 10000 };
 const defaultPreferences = {
@@ -4388,7 +4388,7 @@ function backfillExerciseMuscles() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("./data/exercises.es.json?v=109", { cache: "no-cache" });
+    const response = await fetch("./data/exercises.es.json?v=110", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!Array.isArray(payload.exercises)) throw new Error("Estructura no válida");

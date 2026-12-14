@@ -261,3 +261,19 @@ test("una rutina eliminada se borra del servidor, también si se eliminó sin co
   assert.ok(calls.includes("DELETE /api/routines/routine-1"));
   assert.equal(countPending(state, loadMarks(fakeStorage, "u1")), 0);
 });
+
+test("una rutina borrada en otro móvil se borra también en este", () => {
+  const state = createEmptyState({ now: "2026-12-01T10:00:00.000Z" });
+  const routine = { id: "routine-1", name: "Pierna", status: "active", days: [],
+    createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-01T10:00:00.000Z" };
+  const keep = { ...routine, id: "routine-2", name: "Espalda" };
+  state.training.routines.push(routine, keep);
+  const marks = { sessions: {}, routines: { "routine-1": routine.updatedAt, "routine-2": keep.updatedAt },
+    exercises: {}, rejected: {} };
+
+  const added = mergeRemote(state, { routines: [keep], sessions: [], exercises: [], deletedRoutines: ["routine-1"] }, marks);
+  assert.deepEqual(state.training.routines.map((item) => item.id), ["routine-2"]);
+  assert.equal(added.routines, 1);
+  // Y no queda como "pendiente de borrar" en el servidor: ya lo está.
+  assert.deepEqual(pendingChanges(state, marks).deletedRoutines, []);
+});

@@ -90,6 +90,8 @@ El esquema completo, con el porqué de cada columna comentado, está en
   series.
 - **`session_cardio`**: los datos de una sesión de cardio.
 - **`feedback`**: las sugerencias del buzón.
+- **`deleted_routines`**: las rutinas borradas (solo el ID), para que el borrado
+  llegue a todos los móviles de la cuenta.
 - **`deleted_accounts`**: solo el ID de las cuentas borradas, para que su app
   sepa que tiene que vaciar el móvil.
 
@@ -138,9 +140,12 @@ no tienen lo mismo. Estas son las reglas:
   servidor no la acepta y le devuelve la buena.
 - **De un ejercicio gana el móvil.** Es un dato pequeño y personal, así que lo
   último que manda el móvil sustituye a lo guardado.
-- **Eliminar una rutina la borra del todo.** En el móvil y en el servidor. Si
-  se borra sin conexión, el borrado se manda cuando vuelve. Las sesiones hechas
-  con ella no se tocan, porque guardan su propia copia.
+- **Eliminar una rutina la borra del todo.** En el móvil, en el servidor y en
+  cualquier otro móvil con la misma cuenta. El servidor guarda una "lápida" (solo
+  el ID) y los otros móviles la borran en su siguiente sincronización. Si se
+  borra sin conexión, el borrado se manda cuando vuelve, y si otro móvil intenta
+  subirla después, no vuelve a aparecer: el borrado gana. Las sesiones hechas con
+  ella no se tocan, porque guardan su propia copia.
 - **Todo o nada.** Una sesión se guarda en una transacción: o entra entera
   (sesión, ejercicios, series y cardio) o no entra nada. Nunca queda una sesión a
   medias en el servidor.
@@ -246,12 +251,12 @@ sesiones y las 689 series de la prueba.
 
 ## Cómo se ha probado
 
-- **39 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
+- **40 pruebas del backend** (`backend/tests/`, con pytest) contra una MariaDB
   real en Docker, no contra una simulación. Cubren el registro y el login, la
   subida sin duplicados, los conflictos, la validación de datos, que una sesión
   rota no deje nada a medias, la restauración exacta, el buzón, la cuenta maestra y,
   en todas las rutas, que una cuenta no vea ni pise los datos de otra.
-- **12 pruebas de la sincronización y la cuenta en la app** (`tests/sync.test.js`) con un
+- **13 pruebas de la sincronización y la cuenta en la app** (`tests/sync.test.js`) con un
   servidor simulado que sigue las mismas reglas: primera subida, restaurar en un
   móvil vacío, que gane la rutina más reciente, que nunca se pise una sesión del
   móvil y que un token caducado pida volver a entrar.
